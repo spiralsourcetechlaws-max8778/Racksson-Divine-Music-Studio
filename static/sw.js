@@ -1,46 +1,76 @@
-// static/sw.js — Racksson PWA service worker (cache app shell + audio samples and manifest)
-const CACHE_NAME = 'racksson-cache-v1';
-const PRECACHE = [
-   '/',
-   '/index.html',
-   '/studio_pro',
-   '/static/css/style.css',
-   '/static/css/themes.css',
-   '/static/js/main.js',
-   '/static/js/studio.js',
-   '/manifest.webmanifest'
-   // add more assets as needed
-];
+/* Orriphael Service Worker — v4.2.0
+   Strategy:
+   - JS files → NETWORK FIRST (never stale during dev)
+   - HTML/API → NETWORK ONLY (never cached)
+   - CSS/images → stale-while-revalidate
+*/
 
-// lightweight install/caching
-self.addEventListener('install', (evt) => {
-   self.skipWaiting();
-   evt.waitUntil(
-      caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE))
-   );
+const CACHE_VERSION = 'orriphael-v4.2.0';
+const RUNTIME = `${CACHE_VERSION}-runtime`;
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
 });
 
-self.addEventListener('activate', (evt) => {
-   evt.waitUntil(
-      caches.keys().then(keys => Promise.all(
-         keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      ))
-   );
-   self.clients.claim();
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
-self.addEventListener('fetch', (evt) => {
-   // always try network first for API endpoints, else cache-first
-   const url = new URL(evt.request.url);
-   if (url.pathname.startsWith('/api/')) {
-      evt.respondWith(fetch(evt.request).catch(() => caches.match('/')));
-      return;
-   }
-   evt.respondWith(caches.match(evt.request).then(resp => resp || fetch(evt.request).then(r => {
-      // optionally cache new resources
-      if (evt.request.method === 'GET' && r && r.type === 'basic') {
-         caches.open(CACHE_NAME).then(cache => cache.put(evt.request, r.clone()));
-      }
-      return r;
-   }).catch(() => caches.match('/'))));
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // HTML & API → always fresh, never cached
+  if (url.pathname.startsWith('/api/') ||
+      url.pathname === '/health' ||
+      url.pathname === '/diagnostics' ||
+      req.mode === 'navigate' ||
+      (req.headers.get('accept') || '').includes('text/html')) {
+    e.respondWith(fetch(req).catch(() => caches.match('/orriphael-dashboard')));
+    return;
+  }
+
+  // JavaScript → NETWORK FIRST (prevents stale code)
+  if (url.pathname.endsWith('.js')) {
+    e.respondWith(
+      fetch(req).then(res => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(RUNTIME).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // CSS/images → stale-while-revalidate
+  e.respondWith(
+    caches.match(req).then(cached => {
+      const fetchP = fetch(req).then(res => {
+        if (res && res.status === 200 && url.origin === location.origin) {
+          const copy = res.clone();
+          caches.open(RUNTIME).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => cached);
+      return cached || fetchP;
+    })
+  );
+});
+
+self.addEventListener('message', e => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data === 'CLEAR_ALL') {
+    caches.keys()
+      .then(keys => Promise.all(keys.map(k => caches.delete(k))))
+      .then(() => self.clients.matchAll())
+      .then(clients => clients.forEach(c => c.postMessage('CLEARED')));
+  }
 });

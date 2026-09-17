@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 style="color:var(--gold);text-align:center;font-family:'Cinzel Decorative',serif;">✨ Orriphael Dashboard</h1>
+<p style="text-align:center;color:#aaa;">Live visualizer · transport · quick access</p>
+
+<div id="dbError" style="display:none;background:#2a1010;border:1px solid #ff5a5a;
+  color:#ffaaaa;padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:monospace;font-size:.8rem;"></div>
+
+<canvas id="viz" style="width:100%;height:240px;background:#000;border-radius:20px;
+  border:1px solid var(--line);margin-top:16px;"></canvas>
+
+<div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;
+  padding:12px 16px;background:#14141e;border:1px solid var(--line);
+  border-radius:14px;align-items:center;">
+  <button id="dPlay" class="btn gold">▶ Play</button>
+  <button id="dStop" class="btn">⏹ Stop</button>
+  <label style="color:#aaa;">BPM
+    <input type="number" id="dBpm" value="90" min="40" max="240" style="width:70px;">
+  </label>
+  <label style="color:#aaa;">Master
+    <input type="range" id="dVol" min="0" max="1.2" step="0.01" value="0.85" style="width:100px;">
+  </label>
+  <span style="margin-left:auto;font-family:monospace;color:var(--gold);" id="dPos">001:01:000</span>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
+  <a href="{{ url_for('orriphael_lab') }}" class="dash-card"><span style="font-size:2rem;">🎹</span><h3>Instrument Lab</h3><p>133 engines</p></a>
+  <a href="{{ url_for('orriphael_recorder') }}" class="dash-card"><span style="font-size:2rem;">🎙</span><h3>Recorder</h3><p>Capture takes</p></a>
+  <a href="{{ url_for('orriphael_arranger') }}" class="dash-card"><span style="font-size:2rem;">🎼</span><h3>Arranger</h3><p>Layer & export</p></a>
+  <a href="{{ url_for('orriphael_mixer') }}" class="dash-card"><span style="font-size:2rem;">🎚️</span><h3>Mixer 3.0</h3><p>16 channels</p></a>
+  <a href="{{ url_for('orriphael_fx') }}" class="dash-card"><span style="font-size:2rem;">🎛</span><h3>FX Rack</h3><p>8 effects</p></a>
+  <a href="{{ url_for('orriphael_drums') }}" class="dash-card"><span style="font-size:2rem;">🥁</span><h3>Drums</h3><p>Step seq</p></a>
+  <a href="{{ url_for('instrumentals') }}" class="dash-card"><span style="font-size:2rem;">🎻</span><h3>Pads</h3><p>Loop recorder</p></a>
+  <a href="{{ url_for('harmonizer') }}" class="dash-card"><span style="font-size:2rem;">🧘</span><h3>Harmonizer</h3><p>Mic pitch</p></a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    $('dPlay').onclick = () => Orriphael.play();
+    $('dStop').onclick = () => Orriphael.stop();
+    $('dBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
+    $('dVol').oninput = e => Orriphael.master.gain.value = parseFloat(e.target.value);
+
+    setInterval(() => {
+      const p = Orriphael.getPosition();
+      const bar = Math.floor(p / 4) + 1;
+      const beat = Math.floor(p % 4) + 1;
+      const tick = Math.floor((p % 1) * 960);
+      $('dPos').textContent =
+        String(bar).padStart(3,'0') + ':' +
+        String(beat).padStart(2,'0') + ':' +
+        String(tick).padStart(3,'0');
+    }, 60);
+
+    const cv = $('viz');
+    if (cv) {
+      const ctx2 = cv.getContext('2d');
+      const an = Orriphael.analyser;
+      const buf = new Uint8Array(an.frequencyBinCount);
+      function resize(){ const r = cv.getBoundingClientRect(); cv.width = r.width; cv.height = r.height; }
+      resize(); window.addEventListener('resize', resize);
+      function draw(){
+        an.getByteFrequencyData(buf);
+        ctx2.fillStyle = '#000'; ctx2.fillRect(0,0,cv.width,cv.height);
+        const bars = 96, w = cv.width / bars;
+        for (let i = 0; i < bars; i++){
+          const v = buf[Math.floor(i * buf.length / bars)] / 255;
+          const h = v * cv.height * 0.9;
+          ctx2.fillStyle = `hsl(${45 + v*60},85%,${35+v*40}%)`;
+          ctx2.fillRect(i*w+1, cv.height-h, w-1, h);
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+  } catch (err) {
+    console.error(err);
+    $('dbError').style.display = 'block';
+    $('dbError').textContent = '⚠ ' + err.message;
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
+{% endblock %}

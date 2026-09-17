@@ -1,102 +1,164 @@
 {% extends "base.html" %}
 {% block head %}
-<meta name="description" content="Instrumentals – Global Sound Lab & Live Looper" />
 <style>
-  .pad-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 12px;
-    margin: 20px 0;
-  }
-  .sound-pad {
-    background: linear-gradient(145deg, #1e1a2f, #0f0c1a);
-    border-radius: 20px;
-    padding: 16px 8px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.1s ease;
-    border: 1px solid rgba(255,215,0,0.2);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    user-select: none;
-    position: relative;
-  }
-  .sound-pad:active { transform: scale(0.97); background: #2a2340; }
-  .sound-pad.active { border-color: #ffd700; box-shadow: 0 0 15px rgba(255,215,0,0.5); }
-  .pad-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .pad-label { font-weight: bold; color: var(--gold); font-size: 0.8rem; }
-  .pad-freq { font-size: 0.6rem; color: #aaa; }
-  .pad-category { font-size: 0.6rem; color: #666; background: #222; border-radius: 8px; padding: 0 6px; }
-  .looper-controls {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 16px;
-    background: rgba(0,0,0,0.5);
-    border-radius: 32px;
-    margin: 16px 0;
-  }
-  .drop-zone {
-    border: 2px dashed var(--gold);
-    padding: 20px;
-    text-align: center;
-    border-radius: 20px;
-    margin: 20px 0;
-    transition: 0.2s;
-    cursor: pointer;
-  }
-  .drop-zone.dragover { background: rgba(255,215,0,0.1); }
-  .loop-slot {
-    background: #111;
-    border-radius: 16px;
-    padding: 10px 16px;
-    margin: 6px 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .sample-browser { max-height: 200px; overflow-y: auto; background: #1a1a22; border-radius: 16px; padding: 8px; }
-  .sample-item { display: flex; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid #222; }
-  .scene-panel { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
-  .scene-btn { background: #222; border: 1px solid #444; color: #aaa; padding: 6px 14px; border-radius: 20px; cursor: pointer; }
-  .scene-btn.active { border-color: var(--gold); color: var(--gold); }
+.ip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-top:16px}
+.ip-pad{aspect-ratio:1;background:linear-gradient(145deg,#1e1a2f,#0f0c1a);
+  border:1px solid rgba(212,175,55,.25);border-radius:18px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;color:var(--gold);cursor:pointer;
+  user-select:none;transition:.08s;padding:6px;text-align:center}
+.ip-pad:active,.ip-pad.active{background:var(--gold);color:#000;transform:scale(.96)}
+.ip-pad .icon{font-size:1.8rem;margin-bottom:4px}
+.ip-pad .label{font-size:.7rem;font-weight:600}
+.ip-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
+  border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.ip-loop{background:#111;border-radius:16px;padding:10px 14px;margin:6px 0;
+  display:flex;justify-content:space-between;align-items:center;gap:10px}
 </style>
 {% endblock %}
 {% block content %}
-<h1 style="color: var(--gold);">🎻 Global Instrumentals</h1>
-<div class="scene-panel">
-  <button class="scene-btn active" data-scene="A">Scene A</button>
-  <button class="scene-btn" data-scene="B">Scene B</button>
-  <button class="scene-btn" id="saveSceneBtn">💾 Save Scene</button>
-  <button class="scene-btn" id="loadSceneBtn">📂 Load Scene</button>
-  <input type="file" id="sceneFile" accept=".json" style="display:none;">
-</div>
-<div class="looper-controls">
-  <button id="startLoopRec" class="btn" style="background:#c0392b;color:#fff;">🔴 Record Loop</button>
-  <button id="stopLoopRec" class="btn" style="background:#2c3e50;">⏹ Stop</button>
-  <button id="playLoopBtn" class="btn gold">▶ Play</button>
-  <button id="clearLoopsBtn" class="btn">🗑️ Clear</button>
-  <label>BPM <input type="number" id="loopBpm" value="90" min="40" max="240" style="width:70px;"></label>
-  <label>Quantize <select id="quantizeSelect"><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
-  <span id="loopStatus" style="margin-left:auto;">Ready</span>
-</div>
-<div class="pad-grid" id="instrumentPadGrid"></div>
-<div class="drop-zone" id="dropZone">
-  <p>📁 Drop audio files here or click to upload</p>
-  <input type="file" id="fileInput" accept="audio/*" multiple style="display:none;">
-</div>
-<div style="display:flex; gap:20px; flex-wrap:wrap;">
-  <div style="flex:2; min-width:300px;">
-    <h3>🎞️ Loop History</h3>
-    <div id="loopList"></div>
+<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎻 Instrumental Pads</h2>
+<p style="color:#aaa;">Tap pads to play · record loops · layer with arranger</p>
+
+<div id="ipError" class="ip-error" style="display:none;"></div>
+<div id="ipLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+
+<div id="ipMain" style="display:none;">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;padding:12px 16px;
+    background:#14141e;border:1px solid #2a2a3a;border-radius:14px;align-items:center;">
+    <button id="ipRec" class="btn" style="background:#c0392b;color:#fff;">🔴 Record Loop</button>
+    <button id="ipStop" class="btn">⏹ Stop</button>
+    <button id="ipPlay" class="btn gold">▶ Play Last</button>
+    <button id="ipClear" class="btn">🗑 Clear</button>
+    <label style="color:#aaa;">BPM
+      <input type="number" id="ipBpm" value="90" min="40" max="240" style="width:70px;">
+    </label>
+    <span id="ipStatus" style="margin-left:auto;color:#8a8478;font-size:.85rem;">Ready</span>
   </div>
-  <div style="flex:1; min-width:200px;">
-    <h3>📂 Sample Library</h3>
-    <div class="sample-browser" id="sampleBrowser"></div>
+
+  <div class="ip-grid" id="ipGrid"></div>
+
+  <div style="margin-top:24px;">
+    <h3 style="color:var(--gold);">🎞️ Loop History</h3>
+    <div id="ipLoops"></div>
   </div>
 </div>
-<div style="margin-top:12px; color:#888; font-size:0.8rem;" id="statusBar">Ready</div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/instrumentals.js') }}" defer></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    const drums = new OrriphaelInstruments.SpiralDrums();
+    const loops = [];
+
+    const PADS = [
+      { label:'Kick',    icon:'🥁', action:()=>drums.hit(0,null,0.9) },
+      { label:'Snare',   icon:'🎵', action:()=>drums.hit(1,null,0.9) },
+      { label:'Hat',     icon:'🔊', action:()=>drums.hit(2,null,0.8) },
+      { label:'Clap',    icon:'👏', action:()=>drums.hit(4,null,0.9) },
+      { label:'Tom',     icon:'🪘', action:()=>drums.hit(5,null,0.9) },
+      { label:'Crash',   icon:'💥', action:()=>drums.hit(9,null,0.8) },
+      { label:'Bass',    icon:'🎸', action:()=>playTone(80,  0.6) },
+      { label:'Lead',    icon:'✨', action:()=>playTone(440, 0.5) },
+      { label:'Chords',  icon:'🎹', action:()=>playChord([261.63,329.63,392.00],0.4) },
+      { label:'Chakra 528', icon:'🌀', action:()=>playTone(528,0.6) },
+      { label:'Chakra 639', icon:'💚', action:()=>playTone(639,0.6) },
+      { label:'Chakra 963', icon:'👑', action:()=>playTone(963,0.6) }
+    ];
+
+    function playTone(freq, vol){
+      const ctx = Orriphael.ctx;
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      o.connect(g); g.connect(Orriphael.master); o.start();
+      g.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+      setTimeout(() => { try { o.stop(); } catch(e){} }, 1400);
+    }
+    function playChord(freqs, vol){
+      freqs.forEach(f => playTone(f, vol));
+    }
+
+    const grid = $('ipGrid');
+    PADS.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'ip-pad';
+      el.innerHTML = `<div class="icon">${p.icon}</div><div class="label">${p.label}</div>`;
+      const trigger = () => {
+        p.action();
+        el.classList.add('active');
+        setTimeout(() => el.classList.remove('active'), 120);
+      };
+      el.onmousedown = trigger;
+      el.ontouchstart = e => { e.preventDefault(); trigger(); };
+      grid.appendChild(el);
+    });
+
+    // Recording
+    let recording = false;
+    $('ipRec').onclick = async () => {
+      if (!window.OrriphaelRecord) { $('ipStatus').textContent = '⚠ Recorder not loaded'; return; }
+      const r = await OrriphaelRecord.start({ instrument: 'Instrumental Pads', bpm: parseInt($('ipBpm').value) });
+      if (!r.ok) { $('ipStatus').textContent = '❌ ' + r.error; return; }
+      recording = true;
+      $('ipStatus').textContent = '🔴 Recording…';
+      $('ipRec').disabled = true;
+    };
+
+    $('ipStop').onclick = async () => {
+      if (!recording) return;
+      const take = await OrriphaelRecord.stop();
+      recording = false;
+      $('ipStatus').textContent = take ? '✅ Saved: ' + take.name : 'Stopped';
+      $('ipRec').disabled = false;
+      if (take) { loops.unshift(take); renderLoops(); }
+    };
+
+    $('ipPlay').onclick = () => Orriphael.play();
+
+    $('ipClear').onclick = () => {
+      loops.length = 0;
+      renderLoops();
+      $('ipStatus').textContent = 'Loops cleared';
+    };
+
+    function renderLoops(){
+      const c = $('ipLoops');
+      c.innerHTML = '';
+      if (!loops.length) {
+        c.innerHTML = '<p style="color:#666;">No loops recorded yet.</p>';
+        return;
+      }
+      loops.forEach((t, i) => {
+        const el = document.createElement('div');
+        el.className = 'ip-loop';
+        el.innerHTML = `<span style="color:var(--gold);">🎧 ${t.name}</span>
+                        <span style="color:#8a8478;font-size:.75rem;">${t.duration.toFixed(1)}s</span>`;
+        c.appendChild(el);
+      });
+    }
+
+    $('ipLoading').style.display = 'none';
+    $('ipMain').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    $('ipError').style.display = 'block';
+    $('ipError').textContent = '⚠ ' + err.message;
+    $('ipLoading').style.display = 'none';
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
 {% endblock %}

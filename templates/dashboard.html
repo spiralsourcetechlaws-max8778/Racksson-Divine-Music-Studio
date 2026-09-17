@@ -1,55 +1,64 @@
 {% extends "base.html" %}
+{% block head %}
+<style>
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:30px auto;max-width:1200px;padding:0 20px;}
+.stat-card{background:linear-gradient(160deg,#14141e,#0a0a12);border:1px solid rgba(212,175,55,0.18);border-radius:16px;padding:18px;text-align:center;}
+.stat-card .num{font-size:1.8rem;color:var(--gold);font-family:'JetBrains Mono',monospace;font-weight:600;}
+.stat-card .lbl{font-size:.72rem;color:#8a8478;text-transform:uppercase;letter-spacing:1px;margin-top:4px;}
+.status-line{text-align:center;color:#666;font-size:.8rem;margin:16px 0;font-family:'JetBrains Mono',monospace;}
+.status-line .ok{color:#3ddc84;} .status-line .warn{color:#ffd166;}
+</style>
+{% endblock %}
 {% block content %}
-<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
-   <div style="flex:1;min-width:320px;background:var(--glass);padding:12px;border-radius:12px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-         <h2 style="margin:0;color:var(--gold)">Studio • Multi-track Sequencer</h2>
-         <div style="margin-left:auto;display:flex;gap:8px">
-            <label class="brand-sub">BPM</label>
-            <input id="bpm" type="number" value="90" min="40" max="240" style="width:88px;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.04)">
-            <button id="playSeq" class="btn gold">▶ Play</button>
-            <button id="stopSeq" class="btn">■ Stop</button>
-         </div>
-      </div>
-      
-      <div style="margin-top:12px">
-         <div id="tracksContainer"></div>
-      </div>
-      
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-         <button id="saveProject" class="btn gold">💾 Save Project</button>
-         <button id="loadProject" class="btn">📂 Load Project</button>
-         <button id="exportMix" class="btn">🔊 Export Mix</button>
-      </div>
-   </div>
-   
-   <div style="width:420px;background:var(--glass);padding:12px;border-radius:12px;">
-      <h3 style="color:var(--gold)">Chakra Tuner & Recorder</h3>
-      <div id="chakraList"></div>
-      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0;">
-      <div style="display:flex;gap:8px">
-         <button id="startRec" class="btn gold">🎙 Record</button>
-         <button id="stopRec" class="btn">⏹ Stop</button>
-         <button id="downloadRec" class="btn">⬇ Download</button>
-      </div>
-      <div id="studioStatus" style="margin-top:12px;color:#bfb8b0">Ready.</div>
-   </div>
+<div style="text-align:center;padding:30px 20px 0;">
+  <h1 style="font-family:'Cinzel Decorative',serif;color:var(--gold);margin:0 0 8px;">📊 System Dashboard</h1>
+  <p style="color:#a09a8c;max-width:640px;margin:0 auto;">Live backend statistics and quick links to every module.</p>
 </div>
 
+<div class="stat-grid">
+  <div class="stat-card"><div class="num" id="statRecordings">—</div><div class="lbl">Recordings</div></div>
+  <div class="stat-card"><div class="num" id="statProjects">—</div><div class="lbl">Projects</div></div>
+  <div class="stat-card"><div class="num" id="statSessions">—</div><div class="lbl">Sessions</div></div>
+  <div class="stat-card"><div class="num" id="statSamples">—</div><div class="lbl">Samples</div></div>
+  <div class="stat-card"><div class="num" id="statDbSize">—</div><div class="lbl">DB Size</div></div>
+  <div class="stat-card"><div class="num">133</div><div class="lbl">Instruments</div></div>
+</div>
+
+<div class="status-line" id="statusLine"><span class="warn">●</span> Connecting…</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;max-width:1200px;margin:20px auto 40px;padding:0 20px;">
+  <a href="{{ url_for('orriphael_dashboard') }}" class="module-card"><div style="font-size:1.8rem;">✨</div><h3>Orriphael Dashboard</h3><p>Visualizer · sessions · export</p></a>
+  <a href="{{ url_for('orriphael_lab') }}" class="module-card"><div style="font-size:1.8rem;">🎹</div><h3>Instrument Lab</h3><p>133 engines · keyboard</p></a>
+  <a href="{{ url_for('orriphael_recorder') }}" class="module-card"><div style="font-size:1.8rem;">🎙</div><h3>Recorder</h3><p>Capture & save takes</p></a>
+  <a href="{{ url_for('orriphael_arranger') }}" class="module-card"><div style="font-size:1.8rem;">🎼</div><h3>Arranger</h3><p>Layer takes → export WAV</p></a>
+  <a href="{{ url_for('orriphael_mixer') }}" class="module-card"><div style="font-size:1.8rem;">🎚️</div><h3>Mixer 3.0</h3><p>16 channels · 4 buses</p></a>
+  <a href="{{ url_for('orriphael_fx') }}" class="module-card"><div style="font-size:1.8rem;">🎛</div><h3>FX Rack</h3><p>8 effects per channel</p></a>
+</div>
+{% endblock %}
+{% block scripts %}
 <script>
-   // expects the studio JS (AudioEngine, ProjectDB) loaded via main.js or studio-specific file
-   // Minimal bootstrap to integrate with our global engine
-   document.addEventListener('DOMContentLoaded', async () => {
-      if (window.rackEngine && window.db) {
-         // initialize UI by calling the engine-specific builder (exists in studio JS)
-         try { if (window.initStudio) await window.initStudio(); } catch (e) { console.warn(e); }
-      } else {
-         console.warn('Audio engine not found. Load static/js/studio.js or main engine first.');
-      }
-   });
-   
-   document.getElementById('playSeq').onclick = () => { if (window.startPlay) window.startPlay(); };
-   document.getElementById('stopSeq').onclick = () => { if (window.stopPlay) window.stopPlay(); };
-   document.getElementById('saveProject').onclick = () => { if (window.sendProjectToServer) window.sendProjectToServer(); };
+(async function(){
+  async function fetchStats(){
+    try {
+      const r = await fetch('/api/stats');
+      if (!r.ok) throw new Error();
+      const s = await r.json();
+      document.getElementById('statRecordings').textContent = s.recordings ?? '—';
+      document.getElementById('statProjects').textContent = s.projects ?? '—';
+      document.getElementById('statSessions').textContent = s.sessions ?? '—';
+      document.getElementById('statSamples').textContent = s.samples ?? '—';
+      const kb = (s.db_size_bytes || 0) / 1024;
+      document.getElementById('statDbSize').textContent =
+        kb < 1024 ? kb.toFixed(0) + ' KB' : (kb/1024).toFixed(1) + ' MB';
+      document.getElementById('statusLine').innerHTML =
+        '<span class="ok">●</span> Backend connected · ' + (s.server_time || '');
+    } catch(e){
+      document.getElementById('statusLine').innerHTML =
+        '<span class="warn">●</span> Backend unreachable';
+    }
+  }
+  await fetchStats();
+  setInterval(fetchStats, 15000);
+})();
 </script>
 {% endblock %}

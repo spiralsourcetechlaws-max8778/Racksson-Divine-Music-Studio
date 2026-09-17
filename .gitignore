@@ -1,31 +1,49 @@
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
 *.pyd
 .env
 venv/
 py3env/
+Studio-Env/
+ENV/
 *.db
 database.db
+*.db-journal
+*.db-wal
+*.db-shm
 
 # Uploads & generated media
-static/audio/uploads/
+static/audio/uploads/*
+static/audio/recordings/*
 static/projects/*.json
-static/audio/recordings/
+!static/audio/uploads/.gitkeep
+!static/audio/recordings/.gitkeep
+!static/projects/.gitkeep
 *.webm
 *.wav
 *.mp3
+*.ogg
+*.flac
+*.m4a
 
-# IDE
+# Logs
+*.log
+orriphael.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
 .vscode/
 .idea/
 *.swp
 
-# OS
-.DS_Store
-Thumbs.db
+# Node (if ever used)
+node_modules/
+package-lock.json
 
-# Flask / logs
-instance/
-*.log
+# Build artifacts
+dist/
+build/
+*.egg-info/

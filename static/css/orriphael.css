@@ -1,0 +1,19 @@
+.op-transport{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:linear-gradient(180deg,#14141e,#0a0a12);border:1px solid #2a2a3a;border-radius:16px;padding:10px 16px;margin-bottom:16px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+.op-btn{background:#1e1e2c;border:1px solid #2a2a3a;color:#e6e1d5;width:42px;height:42px;border-radius:12px;font-size:1.1rem;cursor:pointer;transition:.15s}
+.op-btn:hover{border-color:#d4af37;color:#ffd966}
+.op-btn.active{background:#d4af37;color:#000}
+.op-play{background:#1e3a1e}.op-stop{background:#3a1e1e}
+.op-readout{display:flex;gap:8px;align-items:center;background:#0a0a12;border:1px solid #2a2a3a;border-radius:10px;padding:6px 12px}
+.op-label{font-size:.7rem;color:#8a8478;text-transform:uppercase;letter-spacing:1px}
+.op-mixer{overflow-x:auto;padding:12px 4px;border-radius:16px;background:linear-gradient(180deg,#0e0e18,#05050a);border:1px solid #2a2a3a}
+.op-strips{display:flex;gap:8px;min-width:max-content}
+.strip{width:78px;padding:8px 6px;border-radius:12px;text-align:center;background:linear-gradient(180deg,#181824,#0d0d16);border:1px solid #2a2a3a;display:flex;flex-direction:column;gap:6px;transition:.15s}
+.strip:hover{border-color:#d4af37}
+.strip-label{font-size:.62rem;color:#d4af37;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip-meter{height:56px;width:8px;background:#000;border-radius:4px;margin:0 auto;position:relative;overflow:hidden}
+.meter-fill{position:absolute;bottom:0;width:100%;height:0%;background:linear-gradient(to top,#3ddc84,#ffd166);transition:height .05s linear}
+.fader{-webkit-appearance:slider-vertical;writing-mode:bt-lr;width:6px;height:110px}
+.strip-db{font-size:.6rem;color:#8a8478;font-family:monospace}
+.op-master{margin-top:16px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#1a1a28,#0a0a12);border:1px solid #d4af37;display:flex;gap:16px;align-items:center}
+.op-master-meter{width:12px;height:90px;background:#000;border-radius:6px;position:relative;overflow:hidden}
+.op-master-meter .meter-fill{background:linear-gradient(to top,#3ddc84,#ffd166,#ff3b3b)}

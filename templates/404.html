@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="text-align:center; padding:60px 20px;">
-  <h1 style="color:var(--gold); font-size:4rem;">404</h1>
-  <h2>Page not found</h2>
-  <p>The page you're looking for doesn't exist.</p>
-  <a href="{{ url_for('index') }}" class="btn gold">Go Home</a>
+<div style="text-align:center;padding:80px 20px;">
+  <h1 style="font-family:'Cinzel Decorative',serif;font-size:6rem;color:var(--gold);margin:0;text-shadow:0 0 40px rgba(212,175,55,0.4);">404</h1>
+  <h2 style="color:#bdb7a8;margin:12px 0;">This realm has not yet been created</h2>
+  <p style="color:#8a8478;max-width:520px;margin:0 auto 32px;line-height:1.6;">
+    The page you seek lies beyond the spiral. Return to the source and choose another path.
+  </p>
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+    <a href="{{ url_for('index') }}" class="btn gold">🏠 Return Home</a>
+    <a href="{{ url_for('orriphael_dashboard') }}" class="btn">✨ Dashboard</a>
+  </div>
 </div>
 {% endblock %}

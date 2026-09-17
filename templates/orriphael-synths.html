@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/orriphael.css') }}">
+<title>Orriphael Synths</title>
+<style>
+.op-synth-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:16px;padding:16px;margin-bottom:16px;}
+.op-synth-panel h3{margin:0 0 12px;color:var(--gold);}
+.op-keys{display:flex;justify-content:center;gap:2px;margin-top:16px;user-select:none;}
+.op-key{width:44px;height:120px;background:#eee;color:#000;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:.7rem;cursor:pointer;border:1px solid #111;}
+.op-key.black{background:#111;color:#eee;height:80px;width:30px;margin:0 -15px;z-index:2;}
+.op-key.active{background:var(--gold);}
+.op-knob-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
+.op-knob{background:#0a0a12;border:1px solid #2a2a3a;border-radius:10px;padding:6px 10px;font-size:.7rem;color:#aaa;}
+.op-knob input{display:block;width:100%;}
+</style>
+{% endblock %}
+{% block content %}
+<h2 style="color:var(--gold)">🎹 Orriphael Synths</h2>
+
+<div class="op-synth-panel">
+  <h3>🌌 Orriphael Prime — Subtractive Flagship</h3>
+  <div class="op-knob-row">
+    <label class="op-knob">Preset
+      <select id="primePreset"></select>
+    </label>
+    <label class="op-knob">Cutoff <input type="range" id="primeCutoff" min="60" max="12000" value="2400"></label>
+    <label class="op-knob">Reso <input type="range" id="primeQ" min="0.1" max="20" step="0.1" value="1.2"></label>
+    <label class="op-knob">Sub <input type="range" id="primeSub" min="0" max="1" step="0.01" value="0.3"></label>
+    <label class="op-knob">A <input type="range" id="primeA" min="0" max="3" step="0.01" value="0.05"></label>
+    <label class="op-knob">D <input type="range" id="primeD" min="0" max="3" step="0.01" value="0.3"></label>
+    <label class="op-knob">S <input type="range" id="primeS" min="0" max="1" step="0.01" value="0.7"></label>
+    <label class="op-knob">R <input type="range" id="primeR" min="0" max="4" step="0.01" value="0.5"></label>
+  </div>
+</div>
+
+<div class="op-synth-panel">
+  <h3>🔔 Seraph FM — 4-Operator</h3>
+  <div class="op-knob-row">
+    <label class="op-knob">Preset <select id="fmPreset"></select></label>
+    <label class="op-knob">Cutoff <input type="range" id="fmCutoff" min="400" max="12000" value="5000"></label>
+    <label class="op-knob">A <input type="range" id="fmA" min="0" max="3" step="0.01" value="0.01"></label>
+    <label class="op-knob">D <input type="range" id="fmD" min="0" max="3" step="0.01" value="1.0"></label>
+    <label class="op-knob">S <input type="range" id="fmS" min="0" max="1" step="0.01" value="0.3"></label>
+    <label class="op-knob">R <input type="range" id="fmR" min="0" max="4" step="0.01" value="0.8"></label>
+  </div>
+</div>
+
+<div class="op-synth-panel">
+  <h3>🔊 Solaris Bass — Mono Analog</h3>
+  <div class="op-knob-row">
+    <label class="op-knob">Preset <select id="bassPreset"></select></label>
+    <label class="op-knob">Cutoff <input type="range" id="bassCutoff" min="80" max="6000" value="900"></label>
+    <label class="op-knob">Reso <input type="range" id="bassQ" min="0.1" max="20" step="0.1" value="4"></label>
+    <label class="op-knob">Glide <input type="range" id="bassGlide" min="0" max="0.3" step="0.001" value="0.02"></label>
+    <label class="op-knob">A <input type="range" id="bassA" min="0" max="3" step="0.01" value="0.005"></label>
+    <label class="op-knob">D <input type="range" id="bassD" min="0" max="3" step="0.01" value="0.2"></label>
+    <label class="op-knob">S <input type="range" id="bassS" min="0" max="1" step="0.01" value="0.7"></label>
+    <label class="op-knob">R <input type="range" id="bassR" min="0" max="4" step="0.01" value="0.3"></label>
+  </div>
+</div>
+
+<div class="op-synth-panel">
+  <h3>🎼 Keyboard (A W S E D F T G Y H U J K)</h3>
+  <div class="op-keys" id="keys"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-core.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-mod.js') }}"></script>
+<script src="{{ url_for('static', filename='js/instruments/orriphael-prime.js') }}"></script>
+<script src="{{ url_for('static', filename='js/instruments/seraph-fm.js') }}"></script>
+<script src="{{ url_for('static', filename='js/instruments/solaris-bass.js') }}"></script>
+<script>
+(function(){
+  let prime, fm, bass, activeInstrument = 'prime';
+  const voices = new Map();
+  const NOTE_MAP = {a:261.63,w:277.18,s:293.66,e:311.13,d:329.63,f:349.23,t:369.99,g:392.00,y:415.30,h:440.00,u:466.16,j:493.88,k:523.25};
+
+  async function init(){
+    await Orriphael.init();
+    prime = new OrriphaelPrime.OrriphaelPrime();
+    fm = new SeraphFM.SeraphFM();
+    bass = new SolarisBass.SolarisBass();
+
+    // Presets
+    fillSelect('primePreset', OrriphaelPrime.PRESETS, v => prime.applyPreset(v));
+    fillSelect('fmPreset', SeraphFM.PRESETS, v => fm.applyPreset(v));
+    fillSelect('bassPreset', SolarisBass.PRESETS, v => bass.applyPreset(v));
+
+    bindKnob('primeCutoff', v => prime.setFilter(v, parseFloat(document.getElementById('primeQ').value)));
+    bindKnob('primeQ', v => prime.setFilter(parseFloat(document.getElementById('primeCutoff').value), v));
+    bindKnob('primeSub', v => { prime.subGain.gain.value = v; });
+    bindADSR('prime', prime);
+    bindKnob('fmCutoff', v => fm.filter.frequency.value = v);
+    bindADSR('fm', fm);
+    bindKnob('bassCutoff', v => bass.setCutoff(v));
+    bindKnob('bassQ', v => bass.setQ(v));
+    bindKnob('bassGlide', v => bass.glide = v);
+    bindADSR('bass', bass);
+
+    buildKeyboard();
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+  }
+
+  function fillSelect(id, presets, onSelect){
+    const sel = document.getElementById(id);
+    Object.keys(presets).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o); });
+    sel.onchange = () => onSelect(presets[sel.value]);
+  }
+  function bindKnob(id, fn){ const el = document.getElementById(id); el.oninput = () => fn(parseFloat(el.value)); }
+  function bindADSR(prefix, inst){
+    ['A','D','S','R'].forEach(p => {
+      const el = document.getElementById(prefix + p);
+      el.oninput = () => {
+        inst.setADSR(
+          parseFloat(document.getElementById(prefix+'A').value),
+          parseFloat(document.getElementById(prefix+'D').value),
+          parseFloat(document.getElementById(prefix+'S').value),
+          parseFloat(document.getElementById(prefix+'R').value)
+        );
+      };
+    });
+  }
+
+  function buildKeyboard(){
+    const c = document.getElementById('keys');
+    const notes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','C'];
+    notes.forEach((n, i) => {
+      const k = document.createElement('div');
+      const isBlack = n.includes('#');
+      k.className = 'op-key' + (isBlack ? ' black' : '');
+      k.textContent = n;
+      k.dataset.freq = 261.63 * Math.pow(2, i/12);
+      c.appendChild(k);
+    });
+  }
+
+  function onKeyDown(e){
+    if (e.repeat) return;
+    const freq = NOTE_MAP[e.key.toLowerCase()]; if (!freq) return;
+    if (activeInstrument === 'prime') voices.set(e.key, prime.noteOn(freq, 0.9));
+    else if (activeInstrument === 'fm') voices.set(e.key, fm.noteOn(freq, 0.9));
+    else voices.set(e.key, bass.noteOn(freq, 0.9));
+  }
+  function onKeyUp(e){
+    const v = voices.get(e.key); if (!v) return;
+    if (activeInstrument === 'prime') prime.noteOff(v);
+    else if (activeInstrument === 'fm') fm.noteOff(v);
+    else bass.noteOff(v);
+    voices.delete(e.key);
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+{% endblock %}

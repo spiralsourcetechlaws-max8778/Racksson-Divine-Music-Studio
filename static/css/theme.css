@@ -1,8 +1,20 @@
-/* themes.css — additional theme variants (gold, indigo, violet crown) */
-.theme-golden body { --gold:#D4AF37; --panel:#1a0f1a; }
-.theme-indigo body { --gold:#B68DFF; --panel:#0a0a22; }
-.theme-violet body { --gold:#E6C9FF; --panel:#11061a; }
-
-/* utilities */
-.container-center { display:flex; align-items:center; justify-content:center; }
-.hidden { display:none; }
+:root,.theme-golden{
+--bg:#0a0a12;--bg-2:#14141e;--panel:#14141e;--line:#2a2a3a;
+--gold:#d4af37;--gold-bright:#ffd966;--text:#e6e1d5;--dim:#8a8478;
+--glass:rgba(0,0,0,.55);--glow:rgba(212,175,55,.4);color-scheme:dark;
+}
+.theme-indigo{
+--bg:#0a0a1a;--bg-2:#14142a;--panel:#14142a;--line:#2a2a4a;
+--gold:#7b8fff;--gold-bright:#a8b8ff;--text:#e0e4ff;--dim:#7c82a8;
+--glass:rgba(0,0,20,.6);--glow:rgba(123,143,255,.4);color-scheme:dark;
+}
+.theme-violet{
+--bg:#12071e;--bg-2:#1e0f30;--panel:#1e0f30;--line:#3a1a5a;
+--gold:#c084fc;--gold-bright:#e0b0ff;--text:#ede0ff;--dim:#9578b8;
+--glass:rgba(20,5,35,.6);--glow:rgba(192,132,252,.4);color-scheme:dark;
+}
+body.theme-golden{background:radial-gradient(circle at 20% 10%,rgba(212,175,55,.06),transparent 60%),var(--bg)}
+body.theme-indigo{background:radial-gradient(circle at 20% 10%,rgba(123,143,255,.08),transparent 60%),var(--bg)}
+body.theme-violet{background:radial-gradient(circle at 20% 10%,rgba(192,132,252,.08),transparent 60%),var(--bg)}
+::selection{background:var(--gold);color:#000}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}

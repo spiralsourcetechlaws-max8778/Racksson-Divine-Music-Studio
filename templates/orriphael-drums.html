@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+.dr-pad{aspect-ratio:1;background:linear-gradient(145deg,#1e1a2f,#0f0c1a);
+border:1px solid rgba(212,175,55,.25);border-radius:14px;display:flex;align-items:center;
+justify-content:center;color:var(--gold);cursor:pointer;user-select:none;font-weight:600;
+font-size:.75rem;transition:.08s;text-align:center;padding:6px;}
+.dr-pad.active{background:var(--gold);color:#000;transform:scale(.95);}
+.dr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.dr-seq{display:grid;grid-template-columns:110px repeat(16,1fr);gap:3px;align-items:center;}
+.dr-cell{height:26px;background:#1a1a28;border-radius:5px;cursor:pointer;transition:.05s;}
+.dr-cell.active{background:var(--gold);}
+.dr-cell.playing{outline:2px solid #ffd966;}
+.dr-lbl{font-size:.7rem;color:var(--gold);text-align:right;padding-right:6px;}
+.dr-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
+border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;}
+</style>
+{% endblock %}
+{% block content %}
+<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🥁 Orriphael Drums</h2>
+<div id="drError" class="dr-error" style="display:none;"></div>
+<div id="drLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+
+<div id="drMain" style="display:none;">
+  <div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;
+    padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;border-radius:14px;align-items:center;">
+    <button id="drPlay" class="btn gold">▶ Play</button>
+    <button id="drStop" class="btn">⏹ Stop</button>
+    <label style="color:#aaa;font-size:.85rem;">BPM
+      <input type="number" id="drBpm" value="90" min="40" max="240" style="width:70px;">
+    </label>
+    <label style="color:#aaa;font-size:.85rem;display:flex;align-items:center;gap:6px;">
+      <input type="checkbox" id="drMetro"> Metronome
+    </label>
+    <button id="drClear" class="btn" style="padding:4px 12px;margin-left:auto;">🗑 Clear</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div class="dr-grid" id="drPads"></div>
+    <div>
+      <h3 style="color:var(--gold);">🎼 Step Sequencer (16 steps)</h3>
+      <div class="dr-seq" id="drSeq"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('drError'), loading = $('drLoading'), main = $('drMain');
+
+function fail(msg){
+  errBox.style.display = 'block';
+  errBox.textContent = '⚠ ' + msg;
+  loading.style.display = 'none';
+}
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    const drums = new OrriphaelInstruments.SpiralDrums();
+    const ROWS = 8, STEPS = 16;
+    const pattern = Array.from({length:ROWS}, () => new Array(STEPS).fill(false));
+
+    const pads = drums.pads.slice(0, 16);
+    const pc = $('drPads');
+    pads.forEach((label, i) => {
+      const el = document.createElement('div');
+      el.className = 'dr-pad';
+      el.textContent = label;
+      const hit = () => {
+        drums.hit(i, null, 0.9);
+        el.classList.add('active');
+        setTimeout(() => el.classList.remove('active'), 120);
+      };
+      el.onmousedown = hit;
+      el.ontouchstart = e => { e.preventDefault(); hit(); };
+      pc.appendChild(el);
+    });
+
+    const sc = $('drSeq');
+    for (let r = 0; r < ROWS; r++) {
+      const lbl = document.createElement('div');
+      lbl.className = 'dr-lbl';
+      lbl.textContent = pads[r];
+      sc.appendChild(lbl);
+      for (let s = 0; s < STEPS; s++) {
+        const cell = document.createElement('div');
+        cell.className = 'dr-cell';
+        cell.dataset.r = r;
+        cell.dataset.s = s;
+        cell.onclick = () => {
+          pattern[r][s] = !pattern[r][s];
+          cell.classList.toggle('active', pattern[r][s]);
+        };
+        sc.appendChild(cell);
+      }
+    }
+
+    Orriphael.on('clock:16th', ({ step, time }) => {
+      for (let r = 0; r < ROWS; r++) if (pattern[r][step]) drums.hit(r, time, 0.9);
+      document.querySelectorAll('.dr-cell').forEach(c =>
+        c.classList.toggle('playing', parseInt(c.dataset.s) === step));
+    });
+
+    $('drPlay').onclick = () => Orriphael.play();
+    $('drStop').onclick = () => Orriphael.stop();
+    $('drBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
+    $('drMetro').onchange = e => { Orriphael.metronome = e.target.checked; };
+    $('drClear').onclick = () => {
+      for (let r = 0; r < ROWS; r++) pattern[r].fill(false);
+      document.querySelectorAll('.dr-cell').forEach(c => c.classList.remove('active'));
+    };
+
+    loading.style.display = 'none';
+    main.style.display = 'block';
+  } catch (err) { fail(err.message); }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
+{% endblock %}

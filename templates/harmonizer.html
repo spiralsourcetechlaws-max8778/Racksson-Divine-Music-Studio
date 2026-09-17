@@ -1,30 +1,183 @@
 {% extends "base.html" %}
+{% block head %}
+<style>
+.harm-wrap{max-width:1000px;margin:0 auto;padding:16px}
+.harm-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;padding:20px;margin-bottom:16px}
+.harm-panel h3{color:var(--gold);margin-top:0}
+.harm-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
+  border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;white-space:pre-wrap}
+.harm-chakra{background:linear-gradient(145deg,#1e1a2f,#0f0c1a);border:1px solid rgba(212,175,55,.25);
+  border-radius:16px;padding:14px;text-align:center;cursor:pointer;transition:.15s;user-select:none}
+.harm-chakra:hover{border-color:var(--gold);transform:translateY(-2px)}
+.harm-chakra:active{transform:scale(.97);background:#2a2340}
+.harm-chakra .hz{color:#8a8478;font-family:monospace;font-size:.7rem}
+.harm-chakra .nm{color:var(--gold);font-weight:600;font-size:.9rem}
+</style>
+{% endblock %}
 {% block content %}
-<h2 style="color:var(--gold);">🧘 Chakra Harmonizer – Live Pitch Shifter</h2>
-<div style="display:flex; gap:30px; flex-wrap:wrap;">
-  <div style="flex:1; min-width:280px; background:rgba(0,0,0,0.5); padding:20px; border-radius:24px;">
-    <h3>🎤 Input</h3>
-    <button id="harmonizeMic" class="btn gold">🎤 Start Microphone</button>
-    <button id="stopHarmonize" class="btn">⏹ Stop</button>
-    <div style="margin-top:20px;">
-      <label>Pitch Shift (cents) <input type="range" id="pitchShift" min="-1200" max="1200" value="0" step="5" style="width:100%;"></label>
-      <span id="pitchDisplay" style="display:block; text-align:center;">0 cents</span>
+<div class="harm-wrap">
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;">🧘 Chakra Harmonizer</h2>
+  <p style="text-align:center;color:#aaa;">Live pitch shifter · formant voices · chakra tuning</p>
+
+  <div id="harmError" class="harm-error" style="display:none;"></div>
+  <div id="harmLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+
+  <div id="harmMain" style="display:none;">
+    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+      <div class="harm-panel" style="flex:1;min-width:280px;">
+        <h3>🎤 Microphone Input</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="harmMic" class="btn gold">🎤 Start Microphone</button>
+          <button id="harmStop" class="btn" disabled>⏹ Stop</button>
+        </div>
+        <div style="margin-top:18px;">
+          <label style="color:#aaa;font-size:.8rem;display:block;">Pitch Shift (cents)</label>
+          <input type="range" id="harmPitch" min="-1200" max="1200" value="0" step="5" style="width:100%;">
+          <span id="harmPitchVal" style="display:block;text-align:center;color:var(--gold);font-family:monospace;">0</span>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;">
+          <label style="color:#aaa;font-size:.8rem;">Voices
+            <input type="number" id="harmVoices" value="3" min="1" max="8" style="width:60px;margin-left:6px;">
+          </label>
+          <label style="color:#aaa;font-size:.8rem;">Mix
+            <input type="range" id="harmMix" min="0" max="1" step="0.01" value="0.7" style="width:100px;vertical-align:middle;">
+          </label>
+        </div>
+        <div id="harmStatus" style="margin-top:14px;color:#8a8478;font-size:.85rem;">Ready</div>
+      </div>
+
+      <div class="harm-panel" style="flex:1;min-width:280px;">
+        <h3>📊 Visualizer</h3>
+        <canvas id="harmCanvas" width="400" height="120" style="width:100%;background:#0a0a12;border-radius:14px;border:1px solid #2a2a3a;"></canvas>
+      </div>
     </div>
-    <div style="margin-top:12px;">
-      <label>Harmony Voices <input type="number" id="harmonyVoices" value="2" min="1" max="8" style="width:60px;"></label>
-      <label>Mix <input type="range" id="harmonyMix" min="0" max="1" step="0.01" value="0.7" style="width:100px;"></label>
-    </div>
-    <div id="harmonyStatus" style="margin-top:12px; color:#aaa;">Ready</div>
-  </div>
-  <div style="flex:1; min-width:280px; background:rgba(0,0,0,0.5); padding:20px; border-radius:24px;">
-    <h3>📊 Visualizer</h3>
-    <canvas id="harmonyCanvas" width="400" height="120" style="width:100%; background:#111; border-radius:16px;"></canvas>
-    <div style="margin-top:12px;">
-      <p><strong>How it works:</strong> The harmonizer creates additional voices detuned from the input. Use the slider to shift pitch up/down. Voices add chorus/thickening.</p>
-    </div>
+
+    <h3 style="color:var(--gold);margin-top:32px;">🌀 Chakra Frequency Bank</h3>
+    <div id="chakraBank" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;"></div>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/harmonizer.js') }}" defer></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('harmError'), loading = $('harmLoading'), main = $('harmMain');
+
+function fail(msg){
+  errBox.style.display = 'block';
+  errBox.textContent = '⚠ ' + msg;
+  loading.style.display = 'none';
+}
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    const ctx = Orriphael.ctx;
+    let mic = null, source = null, voiceNodes = [], mixGain = null;
+
+    function buildVoices(n){
+      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
+      voiceNodes = [];
+      if (mixGain) try { mixGain.disconnect(); } catch(e){}
+      if (!source) return;
+      mixGain = ctx.createGain();
+      mixGain.gain.value = parseFloat($('harmMix').value);
+      mixGain.connect(Orriphael.master);
+      const dry = ctx.createGain();
+      dry.gain.value = 1 - parseFloat($('harmMix').value);
+      source.connect(dry); dry.connect(Orriphael.master);
+      for (let i = 0; i < n; i++){
+        const d = ctx.createDelay(0.05);
+        d.delayTime.value = 0.015 + i * 0.007;
+        const g = ctx.createGain();
+        g.gain.value = 1 / n;
+        source.connect(d); d.connect(g); g.connect(mixGain);
+        voiceNodes.push({d, g});
+      }
+    }
+
+    $('harmMic').onclick = async () => {
+      try {
+        mic = await navigator.mediaDevices.getUserMedia({audio:true});
+        source = ctx.createMediaStreamSource(mic);
+        buildVoices(parseInt($('harmVoices').value));
+        $('harmStatus').textContent = '🎤 Active';
+        $('harmMic').disabled = true;
+        $('harmStop').disabled = false;
+      } catch(e){
+        $('harmStatus').textContent = '❌ ' + e.message;
+      }
+    };
+
+    $('harmStop').onclick = () => {
+      if (mic) mic.getTracks().forEach(t => t.stop());
+      mic = null; source = null;
+      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
+      voiceNodes = [];
+      $('harmStatus').textContent = 'Stopped';
+      $('harmMic').disabled = false;
+      $('harmStop').disabled = true;
+    };
+
+    $('harmPitch').oninput = e => {
+      $('harmPitchVal').textContent = e.target.value;
+      const f = Math.pow(2, parseInt(e.target.value) / 1200);
+      voiceNodes.forEach((v, i) => { v.d.delayTime.value = (0.015 + i * 0.007) * f; });
+    };
+    $('harmVoices').oninput = e => { if (source) buildVoices(parseInt(e.target.value)); };
+    $('harmMix').oninput = e => { if (source) buildVoices(parseInt($('harmVoices').value)); };
+
+    // Chakra bank
+    const CH = [
+      {n:'Root', h:139, c:'#8B0000'}, {n:'Sacral', h:417, c:'#FFA500'},
+      {n:'Solar', h:528, c:'#FFD700'}, {n:'Heart', h:639, c:'#3ddc84'},
+      {n:'Throat', h:741, c:'#00BFFF'}, {n:'Third Eye', h:852, c:'#7B68EE'},
+      {n:'Crown', h:963, c:'#c084fc'}, {n:'A=432', h:432, c:'#FFD966'}
+    ];
+    const bank = $('chakraBank');
+    CH.forEach(c => {
+      const el = document.createElement('div');
+      el.className = 'harm-chakra';
+      el.innerHTML = `<div class="nm">${c.n}</div><div class="hz">${c.h} Hz</div>`;
+      el.onclick = () => {
+        const o = ctx.createOscillator();
+        o.type = 'sine'; o.frequency.value = c.h;
+        const g = ctx.createGain(); g.gain.value = 0.0001;
+        o.connect(g); g.connect(Orriphael.master); o.start();
+        g.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.8);
+        setTimeout(() => { try { o.stop(); } catch(e){} }, 2000);
+      };
+      bank.appendChild(el);
+    });
+
+    // Visualizer
+    const cv = $('harmCanvas'), c2 = cv.getContext('2d');
+    const an = Orriphael.analyser;
+    const buf = new Uint8Array(an.frequencyBinCount);
+    (function draw(){
+      an.getByteFrequencyData(buf);
+      c2.fillStyle = '#0a0a12'; c2.fillRect(0, 0, cv.width, cv.height);
+      const bw = cv.width / 64;
+      for (let i = 0; i < 64; i++){
+        const v = buf[i] / 255, h = v * cv.height;
+        c2.fillStyle = `hsl(${45 + v * 60},80%,${30 + v * 40}%)`;
+        c2.fillRect(i * bw, cv.height - h, bw - 1, h);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    loading.style.display = 'none';
+    main.style.display = 'block';
+  } catch (err) { fail(err.message); }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
 {% endblock %}

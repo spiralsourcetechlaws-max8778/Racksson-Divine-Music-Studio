@@ -1,7 +1,14 @@
-/* subtle cosmic animations */
-@keyframes shimmer {
-  0% { transform: translateY(0); opacity:1; }
-  50% { transform: translateY(-6px); opacity:0.9; }
-  100% { transform: translateY(0); opacity:1; }
-}
-.pulsing { animation: shimmer 1.4s infinite ease-in-out; }
+@keyframes opFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes opSlideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes opScaleIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@keyframes opPulse{0%,100%{opacity:1}50%{opacity:.7}}
+@keyframes opSpin{to{transform:rotate(360deg)}}
+@keyframes opGlow{0%,100%{box-shadow:0 0 4px var(--glow)}50%{box-shadow:0 0 18px var(--glow)}}
+.anim-fade{animation:opFadeIn .35s ease-out}
+.anim-slide-up{animation:opSlideUp .35s ease-out}
+.anim-scale{animation:opScaleIn .28s ease-out}
+.pulsing{animation:opPulse 1.8s ease-in-out infinite}
+.glowing{animation:opGlow 2.4s ease-in-out infinite}
+.spinning{animation:opSpin 2s linear infinite}
+.btn:active,.btn-pro:active,.sound-pad:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

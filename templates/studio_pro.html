@@ -1,64 +1,1155 @@
 {% extends "base.html" %}
 {% block head %}
 <style>
-  .pro-panel { background: rgba(0,0,0,0.65); backdrop-filter: blur(12px); border-radius: 24px; border: 1px solid rgba(255,215,0,0.25); padding: 1rem; transition: all 0.2s ease; }
-  .pro-panel:hover { border-color: rgba(255,215,0,0.6); box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
-  .track-row { background: rgba(30,30,40,0.8); border-radius: 16px; margin-bottom: 12px; padding: 8px; }
-  .seq-step { background: #2c2c36; border-radius: 8px; text-align: center; padding: 8px 0; cursor: pointer; transition: 0.05s linear; font-size: 0.7rem; font-weight: bold; color: #aaa; }
-  .seq-step.active { background: #f0b27a; color: #000; box-shadow: 0 0 8px #ffb347; }
-  .seq-step.playing { background: #ffd966; transform: scale(0.98); }
-  .chakra-pill { background: rgba(0,0,0,0.5); border-radius: 40px; padding: 8px 12px; margin: 6px 0; display: flex; justify-content: space-between; align-items: center; }
-  .btn-pro { background: linear-gradient(135deg, #d4af37, #b8860b); border: none; color: #0a0a0a; font-weight: bold; padding: 10px 18px; border-radius: 40px; cursor: pointer; transition: 0.2s; }
-  .btn-pro:hover { transform: scale(1.02); filter: brightness(1.05); }
-  .waveform-container { background: #111; border-radius: 20px; height: 80px; margin-top: 12px; }
+.sp-wrap{max-width:1500px;margin:0 auto;padding:16px}
+.sp-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;padding:14px;margin-bottom:14px}
+.sp-panel h3{color:var(--gold);margin:0 0 10px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.sp-topbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.sp-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sp-btn{padding:10px 16px;border-radius:26px;background:#1e1e2c;border:1px solid #2a2a3a;
+  color:#e6e1d5;font-weight:600;cursor:pointer;transition:.15s;font-size:.82rem;
+  min-height:44px;min-width:44px}
+.sp-btn:hover{border-color:var(--gold);color:var(--gold)}
+.sp-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sp-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);color:#0a0a0a;border:none;font-weight:700}
+.sp-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.sp-btn.sm{padding:5px 10px;font-size:.7rem;min-height:32px;min-width:32px;border-radius:8px}
+.sp-btn:disabled{opacity:.4;cursor:not-allowed}
+.sp-input{background:#0a0a12;border:1px solid #2a2a3a;border-radius:8px;color:#e6e1d5;
+  padding:8px 12px;font-family:inherit;font-size:.9rem;outline:none;min-height:44px}
+.sp-input:focus{border-color:var(--gold)}
+.sp-layout{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
+@media(max-width:900px){.sp-layout{grid-template-columns:1fr}}
+.sp-scenes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.sp-scene{padding:8px 16px;border-radius:20px;background:#1e1e2c;border:1px solid #2a2a3a;
+  color:#aaa;font-weight:700;cursor:pointer;font-size:.8rem;min-width:44px;text-align:center}
+.sp-scene.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.sp-tracks{display:flex;flex-direction:column;gap:8px}
+.sp-track{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:14px;padding:10px;transition:.15s}
+.sp-track.solo{border-color:#3ddc84}
+.sp-track.muted{opacity:.5}
+.sp-track-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sp-track-name{font-weight:700;color:var(--gold);min-width:80px;font-size:.82rem}
+.sp-inst-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:6px;padding:3px 6px;font-size:.72rem;max-width:130px}
+.sp-mini{padding:4px 10px;border-radius:16px;background:#1e1e2c;border:1px solid #2a2a3a;
+  color:#aaa;cursor:pointer;font-size:.65rem;font-weight:600;min-height:32px}
+.sp-mini:hover{border-color:var(--gold);color:var(--gold)}
+.sp-mini.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.sp-seq{display:grid;gap:3px}
+.sp-step{aspect-ratio:1;background:#181824;border:1px solid #2a2a3a;border-radius:6px;
+  cursor:pointer;transition:.08s;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.55rem;color:#555;user-select:none;min-height:28px}
+.sp-step:hover{border-color:#d4af37}
+.sp-step.active{background:#f0b27a;color:#000;font-weight:700;border-color:#f0b27a}
+.sp-step.playing{box-shadow:inset 0 0 0 2px #ffd966}
+.sp-step .vel-bar{position:absolute;bottom:0;left:0;height:3px;background:#000;opacity:.5}
+.sp-tools{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
+.sp-chakra{background:rgba(0,0,0,.5);border-radius:14px;padding:8px 12px;margin:4px 0;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #2a2a3a}
+.sp-chakra-label{color:var(--gold);font-size:.82rem;font-weight:600}
+.sp-chakra-hz{color:#8a8478;font-family:monospace;font-size:.68rem}
+.sp-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
+  border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;white-space:pre-wrap}
+.sp-loading{text-align:center;padding:40px;color:#8a8478}
+.sp-status{color:#8a8478;font-size:.75rem;font-family:monospace;margin-top:8px;text-align:center}
+.sp-rec-meter{height:16px;background:#0a0a12;border-radius:8px;overflow:hidden;margin:8px 0;border:1px solid #2a2a3a}
+.sp-rec-fill{height:100%;width:0%;background:linear-gradient(90deg,#3ddc84,#ffd166,#ff3b3b);transition:width .05s linear}
+.sp-timer{font-family:'JetBrains Mono',monospace;color:var(--gold);text-align:center;font-size:1.4rem;margin:8px 0}
+.sp-diag{font-family:monospace;font-size:.68rem;color:#8a8478;background:#0a0a12;
+  padding:6px 10px;border-radius:8px;margin-top:8px;white-space:pre-wrap}
+.sp-kbd-help{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.sp-kbd-help.show{display:flex}
+.sp-kbd-help-inner{background:#14141e;border:1px solid var(--gold);border-radius:20px;
+  padding:24px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto}
+.sp-kbd-help h2{color:var(--gold);margin:0 0 16px}
+.sp-kbd-help table{width:100%;border-collapse:collapse;font-size:.85rem}
+.sp-kbd-help td{padding:8px 6px;border-bottom:1px solid #2a2a3a;color:#e6e1d5}
+.sp-kbd-help td:first-child{font-family:monospace;color:var(--gold);white-space:nowrap}
+.sp-toast{position:fixed;bottom:20px;right:20px;background:rgba(20,20,30,.98);
+  border:1px solid var(--gold);color:#e6e1d5;padding:10px 16px;border-radius:12px;
+  font-size:.85rem;opacity:0;transform:translateY(10px);transition:.2s;z-index:9998;pointer-events:none}
+.sp-toast.show{opacity:1;transform:translateY(0)}
+.sp-songbar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;
+  background:#0a0a12;border:1px solid #2a2a3a;border-radius:10px;padding:6px 10px;font-size:.75rem}
+.sp-songslot{padding:2px 8px;border-radius:6px;background:#1e1e2c;border:1px solid #2a2a3a;
+  cursor:pointer;font-weight:700;font-family:monospace;font-size:.72rem;min-width:24px;text-align:center}
+.sp-songslot:hover{border-color:var(--gold)}
+.sp-songslot.current{background:var(--gold);color:#000}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 {% endblock %}
+
 {% block content %}
-<div class="pro-panel" style="margin-bottom: 20px;">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-    <div style="display: flex; align-items: center; gap: 12px;">
-      <h2 style="color: var(--gold); margin:0;">🎛️ Studio Pro</h2>
-      <input type="text" id="projectNameInput" value="Untitled" placeholder="Project name" style="background:#222; border:1px solid #444; color:#fff; padding:6px 12px; border-radius:20px;">
+<div class="sp-wrap">
+  <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;margin:0 0 4px;">
+    🎛️ Studio Pro 2.0
+  </h1>
+  <p style="text-align:center;color:#aaa;margin:0 0 14px;">
+    Multi-scene sequencer · song chain · velocity · undo/redo · auto-save
+  </p>
+
+  <div id="spError" class="sp-error" role="alert" style="display:none;"></div>
+  <div id="spLoading" class="sp-loading">⏳ Loading Studio Pro…</div>
+  <div id="spDiag" class="sp-diag">diagnostic: waiting…</div>
+
+  <div id="spMain" style="display:none;">
+    <!-- TOP BAR -->
+    <div class="sp-panel">
+      <div class="sp-topbar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <input id="spProjectName" class="sp-input" type="text" value="Untitled" aria-label="Project name" style="width:150px;">
+          <button id="spPlay" class="sp-btn gold" aria-label="Play">▶ PLAY</button>
+          <button id="spStop" class="sp-btn" aria-label="Stop">⏹ STOP</button>
+          <label style="color:#aaa;font-size:.8rem;">BPM
+            <input id="spBpm" class="sp-input" type="number" value="90" min="40" max="240" style="width:66px;">
+          </label>
+          <label style="color:#aaa;font-size:.8rem;">Swing
+            <input id="spSwing" type="range" min="0" max="60" value="0" style="width:70px;vertical-align:middle;" aria-label="Swing amount">
+            <span id="spSwingVal" style="font-family:monospace;font-size:.7rem;">0%</span>
+          </label>
+          <label style="color:#aaa;font-size:.8rem;">Len
+            <select id="spLength" class="sp-input" style="width:66px;padding:6px;" aria-label="Pattern length">
+              <option>8</option><option selected>16</option><option>32</option><option>64</option>
+            </select>
+          </label>
+        </div>
+        <div class="sp-actions">
+          <button id="spUndo" class="sp-btn sm" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+          <button id="spRedo" class="sp-btn sm" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+          <button id="spHelp" class="sp-btn sm" title="Keyboard shortcuts (?)" aria-label="Show help">?</button>
+          <button id="spSave" class="sp-btn">💾 SAVE</button>
+          <button id="spLoad" class="sp-btn">📂 LOAD</button>
+          <button id="spExport" class="sp-btn">⬇ EXPORT</button>
+          <input type="file" id="spLoadFile" accept=".json" style="display:none;">
+        </div>
+      </div>
+
+      <!-- SCENES + SONG -->
+      <div class="sp-scenes">
+        <span style="color:#8a8478;font-size:.75rem;font-weight:600;">SCENE</span>
+        <button class="sp-scene active" data-scene="A" aria-label="Scene A">A</button>
+        <button class="sp-scene" data-scene="B" aria-label="Scene B">B</button>
+        <button class="sp-scene" data-scene="C" aria-label="Scene C">C</button>
+        <button class="sp-scene" data-scene="D" aria-label="Scene D">D</button>
+        <button id="spSceneCopy" class="sp-btn sm" title="Copy current scene to next">⧉ Copy</button>
+        <button id="spSongMode" class="sp-btn sm" title="Toggle song chain mode">🎼 Song</button>
+        <div id="spSongBar" class="sp-songbar" style="display:none;">
+          <span style="color:#8a8478;">Chain:</span>
+          <span id="spChainSlots"></span>
+          <button id="spChainAdd" class="sp-btn sm">+</button>
+          <button id="spChainClear" class="sp-btn sm">×</button>
+        </div>
+      </div>
     </div>
-    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-      <div class="btn-pro" id="globalPlayBtn">▶ PLAY</div>
-      <div class="btn-pro" id="globalStopBtn">⏹ STOP</div>
-      <div class="btn-pro" id="saveProjectBtn">💾 SAVE</div>
-      <div class="btn-pro" id="loadProjectBtn">📂 LOAD</div>
-      <div class="btn-pro" id="exportMixBtn">⬇️ EXPORT WAV</div>
+
+    <!-- MAIN LAYOUT -->
+    <div class="sp-layout">
+      <div class="sp-panel">
+        <h3>🥁 Multi-Track Sequencer</h3>
+        <div class="sp-tracks" id="spTracks"></div>
+        <div class="sp-status" id="spSeqStatus">Ready</div>
+      </div>
+
+      <div>
+        <div class="sp-panel">
+          <h3>🌀 Chakra Tuner</h3>
+          <div id="spChakras"></div>
+        </div>
+        <div class="sp-panel">
+          <h3>🎙️ Master Recorder</h3>
+          <div class="sp-rec-meter"><div class="sp-rec-fill" id="spRecMeter"></div></div>
+          <div class="sp-timer" id="spRecTimer">00:00.0</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+            <button id="spRec" class="sp-btn danger">🔴 REC</button>
+            <button id="spRecStop" class="sp-btn" disabled>⏹ STOP</button>
+            <button id="spRecDownload" class="sp-btn" disabled>⬇ SAVE</button>
+          </div>
+          <div class="sp-status" id="spRecStatus">Ready</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<div style="display: flex; flex-wrap: wrap; gap: 20px;">
-  <!-- Sequencer -->
-  <div class="pro-panel" style="flex: 3; min-width: 300px;">
-    <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-      <label>🎚️ BPM: <input type="number" id="bpmControl" value="90" min="40" max="240" style="width: 80px;"></label>
-      <label>🎛️ Master Vol: <input type="range" id="masterVol" min="0" max="1" step="0.01" value="0.85" style="width: 120px;"></label>
-      <span id="metronomeStatus" style="font-size: 0.8rem;">🔘 Pattern</span>
-    </div>
-    <div id="tracksContainer"></div>
-  </div>
-
-  <!-- Chakra + Recorder -->
-  <div class="pro-panel" style="flex: 1.2; min-width: 260px;">
-    <h3 style="color: var(--gold); margin-top: 0;">🌀 Chakra Tuner</h3>
-    <div id="chakraListPro"></div>
-    <hr style="margin: 16px 0; border-color: #333;">
-    <h3>🎙️ Master Recorder</h3>
-    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <button id="proStartRec" class="btn-pro">🔴 RECORD</button>
-      <button id="proStopRec" class="btn-pro">⏹️ STOP</button>
-      <button id="proDownloadRec" class="btn-pro">⬇️ DOWNLOAD</button>
-    </div>
-    <div class="waveform-container" id="waveformPreview"></div>
-    <div id="studioStatusMsg" style="margin-top: 12px; font-style: italic;">Ready</div>
+<!-- Keyboard help modal -->
+<div id="spHelpModal" class="sp-kbd-help" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sp-kbd-help-inner">
+    <h2>⌨️ Keyboard Shortcuts</h2>
+    <table>
+      <tr><td>Space</td><td>Play / Stop</td></tr>
+      <tr><td>Ctrl+Z</td><td>Undo</td></tr>
+      <tr><td>Ctrl+Y / Ctrl+Shift+Z</td><td>Redo</td></tr>
+      <tr><td>Ctrl+S</td><td>Save project</td></tr>
+      <tr><td>Ctrl+E</td><td>Export WAV</td></tr>
+      <tr><td>1 2 3 4</td><td>Scene A / B / C / D</td></tr>
+      <tr><td>R</td><td>Toggle record</td></tr>
+      <tr><td>Shift + Click step</td><td>Cycle velocity (25 / 50 / 75 / 100)</td></tr>
+      <tr><td>Alt + Click step</td><td>Cycle pitch −12 / −5 / 0 / +5 / +12</td></tr>
+      <tr><td>Ctrl + Click step</td><td>Clear step</td></tr>
+      <tr><td>?</td><td>Toggle this help</td></tr>
+      <tr><td>Esc</td><td>Close / stop chakra</td></tr>
+    </table>
+    <button class="sp-btn gold" style="width:100%;margin-top:16px;" onclick="document.getElementById('spHelpModal').classList.remove('show')">Close</button>
   </div>
 </div>
 
-<input type="file" id="loadProjectFile" accept=".json" style="display: none;">
+<div id="spToast" class="sp-toast" role="status" aria-live="polite"></div>
 {% endblock %}
+
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/studio_pro.js') }}" defer></script>
+<script>
+/* ============================================================
+   STUDIO PRO 2.0 — INLINE (self-contained, cache-proof)
+   ============================================================ */
+(function(){
+'use strict';
+
+const diag = msg => {
+  console.log('[SP]', msg);
+  const d = document.getElementById('spDiag');
+  if (d) d.textContent = 'diagnostic: ' + msg;
+};
+diag('script starting');
+
+const LS_KEY = 'orriphael-studio-pro-v2';
+const LS_RECENT = 'orriphael-recent-projects';
+
+const TRACK_PRESETS = [
+  { id:'drums',  label:'🥁 Drums',  inst:null,                         freq:null   },
+  { id:'bass',   label:'🎸 Bass',   inst:{cat:'bass',    name:'808 Sub'},         freq:55.00 },
+  { id:'lead',   label:'✨ Lead',   inst:{cat:'synth',   name:'Orriphael Prime'}, freq:440.00 },
+  { id:'chords', label:'🎹 Chords', inst:{cat:'keys',    name:'Rhodes EP'},       freq:261.63 },
+  { id:'strings',label:'🎻 Strings',inst:{cat:'strings', name:'Violin'},          freq:196.00 },
+  { id:'brass',  label:'🎺 Brass',  inst:{cat:'brass',   name:'Trumpet'},         freq:233.08 },
+  { id:'pad',    label:'🌫 Pad',    inst:{cat:'pads',    name:'Warm Pad'},        freq:130.81 },
+  { id:'vox',    label:'🎙 Vox',    inst:{cat:'world',   name:'Choir Aah'},       freq:329.63 }
+];
+
+const CHAKRAS = [
+  { id:'root',  label:'🌍 Root',   freq:139.0 },
+  { id:'sacral',label:'🍊 Sacral', freq:417.0 },
+  { id:'solar', label:'☀️ Solar',  freq:528.0 },
+  { id:'heart', label:'💚 Heart',  freq:639.0 },
+  { id:'throat',label:'🎤 Throat', freq:741.0 },
+  { id:'third', label:'👁️ 3rd Eye',freq:852.0 },
+  { id:'crown', label:'👑 Crown',  freq:963.0 },
+  { id:'a432',  label:'🎵 A=432',  freq:432.0 }
+];
+
+const VEL_CYCLE = [0.25, 0.5, 0.75, 1.0];
+const PITCH_CYCLE = [-12, -5, 0, 5, 12];
+
+const state = {
+  engine:null, drums:null, instruments:{},
+  bpm:90, swing:0, patternLength:16,
+  isPlaying:false, currentStep:0, stepTimer:null,
+  currentScene:'A', songMode:false, songChain:['A','A','B','A'], chainIndex:0,
+  scenes:{ A:null, B:null, C:null, D:null },
+  tracks:[],
+  undoStack:[], redoStack:[],
+  lastBlob:null, recTimer:null, recStart:0,
+  activeChakras:new Map(),
+  autoSaveTimer:null,
+  dirty:false
+};
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function getEls(){
+  return {
+    errBox:document.getElementById('spError'),
+    loading:document.getElementById('spLoading'),
+    main:document.getElementById('spMain')
+  };
+}
+function showError(msg){
+  const e = getEls();
+  console.error('[SP]', msg);
+  if (e.errBox){ e.errBox.style.display='block'; e.errBox.textContent='⚠ '+msg; }
+  if (e.loading) e.loading.style.display='none';
+  diag('ERROR: '+msg);
+}
+function showMain(){
+  const e = getEls();
+  if (e.errBox) e.errBox.style.display='none';
+  if (e.loading) e.loading.style.display='none';
+  if (e.main) e.main.style.display='block';
+}
+function toast(msg){
+  const t = document.getElementById('spToast');
+  if (!t) return;
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function emptyPattern(len){
+  return Array.from({length:len}, () => ({ on:false, vel:1, pitch:0 }));
+}
+function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
+
+// ============================================================
+// STATE / SCENES
+// ============================================================
+function initScenes(){
+  // Track state has metadata; scenes have patterns
+  state.tracks = TRACK_PRESETS.map(t => ({
+    id:t.id, label:t.label, instSpec:t.inst, freq:t.freq,
+    volume:0.8, pan:0, muted:false, solo:false
+  }));
+  ['A','B','C','D'].forEach(sc => {
+    state.scenes[sc] = {};
+    state.tracks.forEach(t => {
+      state.scenes[sc][t.id] = emptyPattern(state.patternLength);
+    });
+  });
+}
+
+function currentPattern(trackId){
+  return state.scenes[state.currentScene][trackId];
+}
+
+// ============================================================
+// UNDO / REDO
+// ============================================================
+function snapshot(){
+  return deepClone({
+    scenes: state.scenes,
+    tracks: state.tracks.map(t => ({ id:t.id, volume:t.volume, pan:t.pan, muted:t.muted })),
+    currentScene: state.currentScene,
+    bpm: state.bpm,
+    swing: state.swing,
+    patternLength: state.patternLength,
+    songChain: state.songChain
+  });
+}
+function pushUndo(){
+  state.undoStack.push(snapshot());
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  state.redoStack.length = 0;
+  state.dirty = true;
+}
+function undo(){
+  if (!state.undoStack.length){ toast('Nothing to undo'); return; }
+  state.redoStack.push(snapshot());
+  const s = state.undoStack.pop();
+  restoreSnapshot(s);
+  toast('↶ Undo');
+}
+function redo(){
+  if (!state.redoStack.length){ toast('Nothing to redo'); return; }
+  state.undoStack.push(snapshot());
+  const s = state.redoStack.pop();
+  restoreSnapshot(s);
+  toast('↷ Redo');
+}
+function restoreSnapshot(s){
+  state.scenes = s.scenes;
+  s.tracks.forEach(ts => {
+    const t = state.tracks.find(x => x.id === ts.id);
+    if (t){ t.volume = ts.volume; t.pan = ts.pan; t.muted = ts.muted; }
+  });
+  state.currentScene = s.currentScene;
+  state.bpm = s.bpm;
+  state.swing = s.swing;
+  state.patternLength = s.patternLength;
+  state.songChain = s.songChain;
+  syncControls();
+  buildSequencer();
+  rebuildChainSlots();
+}
+
+function syncControls(){
+  document.getElementById('spBpm').value = state.bpm;
+  document.getElementById('spSwing').value = state.swing;
+  document.getElementById('spSwingVal').textContent = state.swing + '%';
+  document.getElementById('spLength').value = state.patternLength;
+  document.querySelectorAll('.sp-scene').forEach(b =>
+    b.classList.toggle('active', b.dataset.scene === state.currentScene));
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+async function boot(){
+  try {
+    diag('checking dependencies');
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
+    diag('deps OK');
+
+    diag('initialising audio…');
+    await Promise.race([
+      window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init(),
+      new Promise(r => setTimeout(r, 2000))
+    ]);
+    diag('audio ctx: ' + (window.Orriphael.ctx ? window.Orriphael.ctx.state : 'missing'));
+
+    state.engine = window.Orriphael;
+    state.drums = new OrriphaelInstruments.SpiralDrums();
+
+    diag('loading instruments');
+    state.tracks = [];
+    TRACK_PRESETS.forEach(p => {
+      let inst = null;
+      if (p.inst){
+        try { inst = OrriphaelInstruments.create(p.inst.cat, p.inst.name); }
+        catch(e){ console.warn('Instrument failed:', p.id, e.message); }
+      }
+      state.instruments[p.id] = inst;
+    });
+
+    diag('initialising scenes');
+    initScenes();
+
+    diag('restoring auto-save');
+    await restoreAutoSave();
+
+    diag('building UI');
+    buildSequencer();
+    buildChakraBank();
+    attachEvents();
+    startClock();
+    rebuildChainSlots();
+    syncControls();
+
+    showMain();
+    document.getElementById('spSeqStatus').textContent = 'Ready · ' + state.tracks.length + ' tracks · 16 steps';
+    diag('READY');
+
+    // Auto-save every 30s
+    state.autoSaveTimer = setInterval(autoSave, 30000);
+  } catch(err){
+    showError(err.message + ' — tap to reload');
+    document.body.addEventListener('click', () => location.reload(), { once:true });
+  }
+}
+
+// ============================================================
+// SEQUENCER
+// ============================================================
+function buildSequencer(){
+  const c = document.getElementById('spTracks');
+  if (!c) return;
+  c.innerHTML = '';
+  const len = state.patternLength;
+
+  state.tracks.forEach(track => {
+    const pat = currentPattern(track.id);
+
+    const row = document.createElement('div');
+    row.className = 'sp-track' + (track.muted ? ' muted':'') + (track.solo ? ' solo':'');
+    row.dataset.track = track.id;
+
+    // ---- Header ----
+    const header = document.createElement('div');
+    header.className = 'sp-track-header';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'sp-track-name';
+    nameEl.textContent = track.label;
+    header.appendChild(nameEl);
+
+    // Instrument selector (if track has instruments)
+    if (track.instSpec){
+      const instSel = document.createElement('select');
+      instSel.className = 'sp-inst-select';
+      instSel.setAttribute('aria-label', 'Instrument');
+      const cat = track.instSpec.cat;
+      const allNames = ({
+        keys: OrriphaelInstruments.KEYS,
+        strings: OrriphaelInstruments.STRINGS,
+        brass: OrriphaelInstruments.BRASS,
+        world: OrriphaelInstruments.WORLD,
+        synth: OrriphaelInstruments.SYNTHS,
+        bass: OrriphaelInstruments.BASS,
+        leads: OrriphaelInstruments.LEADS,
+        tuned: OrriphaelInstruments.TUNED_PERC,
+        worldperc: OrriphaelInstruments.WORLD_PERC,
+        pads: OrriphaelInstruments.PADS
+      })[cat] || [];
+      allNames.forEach(n => {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        if (n === track.instSpec.name) o.selected = true;
+        instSel.appendChild(o);
+      });
+      instSel.onchange = () => {
+        pushUndo();
+        track.instSpec.name = instSel.value;
+        try { state.instruments[track.id] = OrriphaelInstruments.create(cat, instSel.value); }
+        catch(e){ toast('Load failed: '+e.message); }
+        toast('→ ' + instSel.value);
+      };
+      header.appendChild(instSel);
+    }
+
+    // Mute / Solo
+    const mBtn = document.createElement('button');
+    mBtn.className = 'sp-mini' + (track.muted ? ' active':'');
+    mBtn.textContent = 'M';
+    mBtn.setAttribute('aria-label', 'Mute ' + track.label);
+    mBtn.onclick = () => { pushUndo(); track.muted = !track.muted; buildSequencer(); };
+    header.appendChild(mBtn);
+
+    const sBtn = document.createElement('button');
+    sBtn.className = 'sp-mini' + (track.solo ? ' active':'');
+    sBtn.textContent = 'S';
+    sBtn.setAttribute('aria-label', 'Solo ' + track.label);
+    sBtn.onclick = () => { pushUndo(); track.solo = !track.solo;
+      state.tracks.forEach(t => { if (t.id !== track.id) t.muted = track.solo; });
+      buildSequencer();
+    };
+    header.appendChild(sBtn);
+
+    // Vol
+    const volLabel = document.createElement('span');
+    volLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
+    volLabel.textContent = 'Vol';
+    header.appendChild(volLabel);
+    const volIn = document.createElement('input');
+    volIn.type='range'; volIn.min='0'; volIn.max='1'; volIn.step='0.01';
+    volIn.value = track.volume; volIn.style.width='60px';
+    volIn.setAttribute('aria-label', 'Volume');
+    volIn.oninput = () => track.volume = parseFloat(volIn.value);
+    header.appendChild(volIn);
+
+    // Pan
+    const panLabel = document.createElement('span');
+    panLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
+    panLabel.textContent = 'Pan';
+    header.appendChild(panLabel);
+    const panIn = document.createElement('input');
+    panIn.type='range'; panIn.min='-1'; panIn.max='1'; panIn.step='0.01';
+    panIn.value = track.pan; panIn.style.width='50px';
+    panIn.setAttribute('aria-label', 'Pan');
+    panIn.oninput = () => track.pan = parseFloat(panIn.value);
+    header.appendChild(panIn);
+
+    row.appendChild(header);
+
+    // ---- Steps grid ----
+    const grid = document.createElement('div');
+    grid.className = 'sp-seq';
+    grid.style.gridTemplateColumns = `repeat(${len}, 1fr)`;
+    grid.setAttribute('role', 'grid');
+
+    for (let s = 0; s < len; s++){
+      const step = document.createElement('div');
+      step.className = 'sp-step';
+      step.dataset.step = s;
+      step.dataset.track = track.id;
+      step.setAttribute('role', 'gridcell');
+      step.setAttribute('aria-label', `${track.label} step ${s+1}`);
+
+      const cell = pat[s];
+      if (cell.on){
+        step.classList.add('active');
+        step.style.opacity = 0.4 + cell.vel * 0.6;
+        if (cell.pitch !== 0){
+          const span = document.createElement('span');
+          span.textContent = (cell.pitch > 0 ? '+' : '') + cell.pitch;
+          span.style.fontSize = '.5rem';
+          step.appendChild(span);
+        }
+      }
+
+      // Beat markers
+      if (s % 4 === 0){
+        step.textContent = step.textContent || String(s/4+1);
+        step.style.borderLeft = '1px solid #4a4a5a';
+      }
+
+      step.onclick = (e) => {
+        pushUndo();
+        if (e.ctrlKey || e.metaKey){
+          // clear
+          cell.on = false; cell.vel = 1; cell.pitch = 0;
+        } else if (e.shiftKey){
+          // cycle velocity
+          const idx = VEL_CYCLE.indexOf(cell.vel);
+          cell.vel = VEL_CYCLE[(idx+1) % VEL_CYCLE.length];
+          cell.on = true;
+        } else if (e.altKey){
+          // cycle pitch
+          const idx = PITCH_CYCLE.indexOf(cell.pitch);
+          cell.pitch = PITCH_CYCLE[(idx+1) % PITCH_CYCLE.length];
+          cell.on = true;
+        } else {
+          cell.on = !cell.on;
+        }
+        buildSequencer();
+        if (cell.on) triggerTrack(track.id, cell);
+      };
+
+      grid.appendChild(step);
+    }
+
+    row.appendChild(grid);
+
+    // ---- Track tools ----
+    const tools = document.createElement('div');
+    tools.className = 'sp-tools';
+
+    const toolDefs = [
+      { label:'↺ Rand',   fn:() => randomizeTrack(track.id) },
+      { label:'4th',      fn:() => fillTrack(track.id, 4) },
+      { label:'8th',      fn:() => fillTrack(track.id, 2) },
+      { label:'16th',     fn:() => fillTrack(track.id, 1) },
+      { label:'← Shift',  fn:() => shiftTrack(track.id, -1) },
+      { label:'→ Shift',  fn:() => shiftTrack(track.id, +1) },
+      { label:'🗑 Clear', fn:() => clearTrack(track.id) }
+    ];
+    toolDefs.forEach(d => {
+      const b = document.createElement('button');
+      b.className = 'sp-mini';
+      b.textContent = d.label;
+      b.onclick = () => { pushUndo(); d.fn(); buildSequencer(); };
+      tools.appendChild(b);
+    });
+    row.appendChild(tools);
+
+    c.appendChild(row);
+  });
+}
+
+function triggerTrack(id, cell){
+  const track = state.tracks.find(t => t.id === id);
+  if (!track || track.muted) return;
+  const vel = (cell && cell.vel) || 1;
+  const pitch = (cell && cell.pitch) || 0;
+
+  if (id === 'drums'){
+    const idx = state.currentStep % 16;
+    const padMap = [0,2,1,2,0,2,1,4];
+    state.drums.hit(padMap[idx % padMap.length], null, track.volume * vel);
+    return;
+  }
+  const inst = state.instruments[id];
+  if (!inst || !inst.noteOn) return;
+  const freq = (track.freq || 261.63) * Math.pow(2, pitch/12);
+  const voice = inst.noteOn(freq, track.volume * vel);
+  setTimeout(() => { if (inst.noteOff) inst.noteOff(voice); }, 250);
+}
+
+// ============================================================
+// TRACK TOOLS
+// ============================================================
+function randomizeTrack(id){
+  const pat = currentPattern(id);
+  pat.forEach(c => { c.on = Math.random() < 0.35; c.vel = 0.5 + Math.random()*0.5; });
+  toast('Randomized ' + id);
+}
+function fillTrack(id, every){
+  const pat = currentPattern(id);
+  pat.forEach((c,i) => {
+    if (i % every === 0) c.on = true;
+    c.vel = 1;
+  });
+  toast('Filled ' + id);
+}
+function shiftTrack(id, dir){
+  const pat = currentPattern(id);
+  if (dir > 0) pat.unshift(pat.pop());
+  else pat.push(pat.shift());
+  toast('Shifted ' + id);
+}
+function clearTrack(id){
+  const pat = currentPattern(id);
+  pat.forEach(c => { c.on = false; c.vel = 1; c.pitch = 0; });
+  toast('Cleared ' + id);
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function startClock(){
+  if (state.stepTimer) clearInterval(state.stepTimer);
+  const stepMs = (60 / state.bpm / 4) * 1000;
+  let tick = 0;
+  state.stepTimer = setInterval(() => {
+    if (!state.isPlaying) return;
+    // Swing: delay odd steps
+    const swung = (tick % 2 === 1) ? (state.swing / 100) * stepMs : 0;
+    if (swung > 0){
+      clearInterval(state.stepTimer);
+      state.stepTimer = setTimeout(() => {
+        executeStep();
+        startClock();
+      }, stepMs + swung);
+      return;
+    }
+    executeStep();
+    tick++;
+  }, stepMs);
+}
+
+function executeStep(){
+  state.tracks.forEach(t => {
+    if (t.muted) return;
+    const pat = currentPattern(t.id);
+    const cell = pat[state.currentStep];
+    if (cell && cell.on) triggerTrack(t.id, cell);
+  });
+  document.querySelectorAll('.sp-step').forEach(el => {
+    const s = parseInt(el.dataset.step);
+    el.classList.toggle('playing', s === state.currentStep);
+  });
+  state.currentStep++;
+
+  // Pattern end?
+  if (state.currentStep >= state.patternLength){
+    state.currentStep = 0;
+    if (state.songMode){
+      state.chainIndex++;
+      if (state.chainIndex >= state.songChain.length) state.chainIndex = 0;
+      const nextScene = state.songChain[state.chainIndex];
+      if (nextScene !== state.currentScene && state.scenes[nextScene]){
+        state.currentScene = nextScene;
+        syncControls();
+        buildSequencer();
+      }
+    }
+  }
+}
+
+// ============================================================
+// SCENE / SONG
+// ============================================================
+function rebuildChainSlots(){
+  const c = document.getElementById('spChainSlots');
+  if (!c) return;
+  c.innerHTML = '';
+  state.songChain.forEach((sc, i) => {
+    const slot = document.createElement('span');
+    slot.className = 'sp-songslot' + (i === state.chainIndex ? ' current':'');
+    slot.textContent = sc;
+    slot.onclick = () => { state.chainIndex = i; rebuildChainSlots(); };
+    c.appendChild(slot);
+  });
+}
+
+// ============================================================
+// CHAKRA BANK
+// ============================================================
+function buildChakraBank(){
+  const c = document.getElementById('spChakras');
+  if (!c) return;
+  c.innerHTML = '';
+  CHAKRAS.forEach(ch => {
+    const el = document.createElement('div');
+    el.className = 'sp-chakra';
+    el.innerHTML = `
+      <div>
+        <div class="sp-chakra-label">${ch.label}</div>
+        <div class="sp-chakra-hz">${ch.freq} Hz</div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button class="sp-mini play" data-freq="${ch.freq}" data-id="${ch.id}" aria-label="Play ${ch.label}">▶</button>
+        <button class="sp-mini stop" data-id="${ch.id}" aria-label="Stop ${ch.label}">■</button>
+      </div>`;
+    c.appendChild(el);
+  });
+  c.onclick = e => {
+    const id = e.target.dataset.id;
+    const freq = parseFloat(e.target.dataset.freq);
+    if (e.target.classList.contains('play') && id) startChakra(id, freq);
+    if (e.target.classList.contains('stop') && id) stopChakra(id);
+  };
+}
+function startChakra(id, freq){
+  stopChakra(id);
+  if (!state.engine || !state.engine.ctx) return;
+  const ctx = state.engine.ctx;
+  const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  o.connect(g); g.connect(state.engine.master); o.start();
+  g.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.25);
+  state.activeChakras.set(id, { o, g });
+}
+function stopChakra(id){
+  const v = state.activeChakras.get(id);
+  if (!v) return;
+  const ctx = state.engine.ctx;
+  v.g.gain.cancelScheduledValues(ctx.currentTime);
+  v.g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+  setTimeout(() => { try { v.o.stop(); } catch(e){}; state.activeChakras.delete(id); }, 450);
+}
+
+// ============================================================
+// EVENTS
+// ============================================================
+function attachEvents(){
+  const $ = id => document.getElementById(id);
+
+  $('spPlay').onclick = () => {
+    if (state.isPlaying) return;
+    state.isPlaying = true; state.currentStep = 0;
+    if (state.songMode) state.chainIndex = 0;
+    $('spSeqStatus').textContent = '▶ Playing';
+    $('spPlay').disabled = true;
+  };
+  $('spStop').onclick = () => {
+    state.isPlaying = false; state.currentStep = 0;
+    document.querySelectorAll('.sp-step').forEach(el => el.classList.remove('playing'));
+    $('spSeqStatus').textContent = 'Stopped';
+    $('spPlay').disabled = false;
+  };
+  $('spBpm').oninput = () => {
+    state.bpm = Math.max(40, Math.min(240, parseInt($('spBpm').value) || 90));
+    startClock();
+  };
+  $('spSwing').oninput = () => {
+    state.swing = parseInt($('spSwing').value);
+    $('spSwingVal').textContent = state.swing + '%';
+  };
+  $('spLength').onchange = () => {
+    pushUndo();
+    state.patternLength = parseInt($('spLength').value);
+    Object.keys(state.scenes).forEach(sc => {
+      Object.keys(state.scenes[sc]).forEach(tid => {
+        const pat = state.scenes[sc][tid];
+        if (pat.length < state.patternLength){
+          while (pat.length < state.patternLength)
+            pat.push({ on:false, vel:1, pitch:0 });
+        } else {
+          state.scenes[sc][tid] = pat.slice(0, state.patternLength);
+        }
+      });
+    });
+    state.currentStep = 0;
+    buildSequencer();
+  };
+  $('spUndo').onclick = undo;
+  $('spRedo').onclick = redo;
+  $('spHelp').onclick = () => $('spHelpModal').classList.add('show');
+
+  // Scene switcher
+  document.querySelectorAll('.sp-scene').forEach(b => {
+    b.onclick = () => {
+      state.currentScene = b.dataset.scene;
+      syncControls();
+      buildSequencer();
+      toast('Scene ' + state.currentScene);
+    };
+  });
+
+  $('spSceneCopy').onclick = () => {
+    pushUndo();
+    const order = ['A','B','C','D'];
+    const i = order.indexOf(state.currentScene);
+    const next = order[(i+1) % 4];
+    state.scenes[next] = deepClone(state.scenes[state.currentScene]);
+    toast('Copied ' + state.currentScene + ' → ' + next);
+  };
+
+  $('spSongMode').onclick = () => {
+    state.songMode = !state.songMode;
+    $('spSongMode').classList.toggle('active', state.songMode);
+    $('spSongBar').style.display = state.songMode ? 'flex':'none';
+    toast(state.songMode ? '🎼 Song chain ON':'Song chain OFF');
+  };
+  $('spChainAdd').onclick = () => {
+    state.songChain.push(state.currentScene);
+    rebuildChainSlots();
+  };
+  $('spChainClear').onclick = () => {
+    state.songChain = [];
+    state.chainIndex = 0;
+    rebuildChainSlots();
+  };
+
+  // Save / Load / Export
+  $('spSave').onclick = async () => {
+    const name = $('spProjectName').value.trim() || 'project';
+    const payload = {
+      name, bpm:state.bpm, swing:state.swing,
+      patternLength:state.patternLength,
+      currentScene:state.currentScene,
+      songMode:state.songMode, songChain:state.songChain,
+      tracks:state.tracks.map(t => ({
+        id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
+        volume:t.volume, pan:t.pan, muted:t.muted
+      })),
+      scenes: state.scenes,
+      created: Date.now(),
+      version: '2.0'
+    };
+    try {
+      const res = await fetch('/api/save-project', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok){
+        $('spSeqStatus').textContent = '✅ Saved: ' + (data.filename || data.id);
+        addRecentProject(name);
+        toast('Saved to server');
+        state.dirty = false;
+      } else {
+        $('spSeqStatus').textContent = '❌ ' + (data.error || res.status);
+      }
+    } catch(e){
+      $('spSeqStatus').textContent = '❌ Network error';
+    }
+  };
+  $('spLoad').onclick = () => $('spLoadFile').click();
+  $('spLoadFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      loadProjectData(data);
+      $('spSeqStatus').textContent = '✅ Loaded: ' + (data.name || 'project');
+      toast('Loaded');
+    } catch(e){
+      $('spSeqStatus').textContent = '❌ Invalid file';
+    }
+    e.target.value = '';
+  };
+  $('spExport').onclick = exportWAV;
+
+  // Recorder
+  $('spRec').onclick = async () => {
+    if (!window.OrriphaelRecord){ $('spRecStatus').textContent='⚠ Recorder not loaded'; return; }
+    const r = await OrriphaelRecord.start({ instrument:'Studio Pro', bpm:state.bpm });
+    if (!r.ok){ $('spRecStatus').textContent = '❌ ' + r.error; return; }
+    state.recStart = performance.now();
+    state.recTimer = setInterval(() => {
+      const s = (performance.now() - state.recStart) / 1000;
+      const m = Math.floor(s/60), ss = Math.floor(s%60), t = Math.floor((s%1)*10);
+      $('spRecTimer').textContent = String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0')+'.'+t;
+    }, 100);
+    $('spRec').disabled = true;
+    $('spRecStop').disabled = false;
+    $('spRecDownload').disabled = true;
+    $('spRecStatus').textContent = '🔴 Recording…';
+    if (OrriphaelRecord.onLevel)
+      OrriphaelRecord.onLevel = v => { $('spRecMeter').style.width = (v*100).toFixed(0)+'%'; };
+  };
+  $('spRecStop').onclick = async () => {
+    const take = await OrriphaelRecord.stop();
+    clearInterval(state.recTimer);
+    $('spRec').disabled = false;
+    $('spRecStop').disabled = true;
+    if (take){
+      state.lastBlob = take.blob;
+      $('spRecDownload').disabled = false;
+      $('spRecStatus').textContent = '✅ Saved: ' + take.name;
+    } else $('spRecStatus').textContent = 'Stopped';
+  };
+  $('spRecDownload').onclick = () => {
+    if (!state.lastBlob) return;
+    const url = URL.createObjectURL(state.lastBlob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `studio_rec_${Date.now()}.webm`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space'){
+      e.preventDefault();
+      state.isPlaying ? $('spStop').click() : $('spPlay').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){
+      e.preventDefault(); undo();
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){
+      e.preventDefault(); redo();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
+      e.preventDefault(); $('spSave').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e'){
+      e.preventDefault(); $('spExport').click();
+    }
+    if (e.key >= '1' && e.key <= '4'){
+      const sc = ['A','B','C','D'][parseInt(e.key)-1];
+      const btn = document.querySelector(`.sp-scene[data-scene="${sc}"]`);
+      if (btn) btn.click();
+    }
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){
+      $('spRec').click();
+    }
+    if (e.key === '?'){
+      $('spHelpModal').classList.toggle('show');
+    }
+    if (e.key === 'Escape'){
+      $('spHelpModal').classList.remove('show');
+      state.activeChakras.forEach((_, id) => stopChakra(id));
+    }
+  });
+}
+
+// ============================================================
+// EXPORT WAV
+// ============================================================
+async function exportWAV(){
+  const btn = document.getElementById('spExport');
+  btn.textContent = '⏳ Rendering…';
+  try {
+    const duration = (state.patternLength * (60 / state.bpm / 4)) + 1;
+    const sr = state.engine.ctx.sampleRate;
+    const offline = new OfflineAudioContext(2, sr * duration, sr);
+
+    state.tracks.forEach(track => {
+      if (track.muted) return;
+      const pat = currentPattern(track.id);
+      pat.forEach((cell, s) => {
+        if (!cell.on) return;
+        const t = s * (60 / state.bpm / 4);
+        const freq = (track.freq || 261.63) * Math.pow(2, cell.pitch / 12);
+        const o = offline.createOscillator();
+        o.type = track.id === 'drums' ? 'square' : 'sine';
+        o.frequency.value = freq;
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(track.volume * cell.vel * 0.3, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g); g.connect(offline.destination);
+        o.start(t); o.stop(t + 0.25);
+      });
+    });
+
+    const rendered = await offline.startRendering();
+    const blob = bufferToWav(rendered);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `studio_pro_${Date.now()}.wav`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    document.getElementById('spSeqStatus').textContent = '✅ WAV exported';
+    toast('WAV exported');
+  } catch(e){
+    document.getElementById('spSeqStatus').textContent = '❌ Export: ' + e.message;
+  }
+  btn.textContent = '⬇ EXPORT';
+}
+
+function bufferToWav(buffer){
+  const numCh = buffer.numberOfChannels, sr = buffer.sampleRate;
+  const len = buffer.length * numCh * 2;
+  const d = new DataView(new ArrayBuffer(44 + len));
+  const ws = (o, s) => { for (let i=0;i<s.length;i++) d.setUint8(o+i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); d.setUint32(4, 36+len, true); ws(8,'WAVE'); ws(12,'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, numCh, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr*numCh*2, true);
+  d.setUint16(32, numCh*2, true); d.setUint16(34, 16, true);
+  ws(36,'data'); d.setUint32(40, len, true);
+  const chans = []; for (let c=0;c<numCh;c++) chans.push(buffer.getChannelData(c));
+  let off = 44;
+  for (let i=0;i<buffer.length;i++) for (let c=0;c<numCh;c++){
+    const s = Math.max(-1, Math.min(1, chans[c][i]));
+    d.setInt16(off, s * 0x7FFF, true); off += 2;
+  }
+  return new Blob([d.buffer], { type:'audio/wav' });
+}
+
+// ============================================================
+// AUTO-SAVE (localStorage — lightweight, no IndexedDB complexity)
+// ============================================================
+function autoSave(){
+  try {
+    const snapshot = {
+      name: document.getElementById('spProjectName')?.value || 'Untitled',
+      bpm: state.bpm, swing: state.swing,
+      patternLength: state.patternLength,
+      currentScene: state.currentScene,
+      songMode: state.songMode, songChain: state.songChain,
+      tracks: state.tracks.map(t => ({
+        id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
+        volume:t.volume, pan:t.pan, muted:t.muted
+      })),
+      scenes: state.scenes,
+      savedAt: Date.now()
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(snapshot));
+    state.dirty = false;
+    console.log('[SP] Auto-saved');
+  } catch(e){ console.warn('Auto-save failed', e); }
+}
+
+async function restoreAutoSave(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    // Only restore if recent (< 24h) and has meaningful patterns
+    if (Date.now() - (data.savedAt || 0) > 24*3600*1000) return;
+    loadProjectData(data, true);
+    console.log('[SP] Restored auto-save');
+  } catch(e){ console.warn('Restore failed', e); }
+}
+
+function loadProjectData(data, silent){
+  if (data.bpm) state.bpm = data.bpm;
+  if (data.swing != null) state.swing = data.swing;
+  if (data.patternLength) state.patternLength = data.patternLength;
+  if (data.currentScene) state.currentScene = data.currentScene;
+  if (data.songMode != null) state.songMode = data.songMode;
+  if (data.songChain) state.songChain = data.songChain;
+
+  if (data.tracks){
+    data.tracks.forEach(saved => {
+      const t = state.tracks.find(x => x.id === saved.id);
+      if (t){
+        t.volume = saved.volume ?? t.volume;
+        t.pan = saved.pan ?? t.pan;
+        t.muted = !!saved.muted;
+        if (saved.instSpec) t.instSpec = saved.instSpec;
+      }
+    });
+  }
+  if (data.scenes){
+    // Merge loaded scenes with expected pattern lengths
+    Object.keys(data.scenes).forEach(sc => {
+      if (!state.scenes[sc]) state.scenes[sc] = {};
+      Object.keys(data.scenes[sc]).forEach(tid => {
+        const arr = data.scenes[sc][tid];
+        if (Array.isArray(arr)){
+          while (arr.length < state.patternLength)
+            arr.push({ on:false, vel:1, pitch:0 });
+          state.scenes[sc][tid] = arr.slice(0, state.patternLength);
+        }
+      });
+    });
+  }
+  syncControls();
+  buildSequencer();
+  rebuildChainSlots();
+  if (data.name){
+    const inp = document.getElementById('spProjectName');
+    if (inp) inp.value = data.name;
+  }
+  if (!silent) toast('Project loaded');
+}
+
+function addRecentProject(name){
+  try {
+    const list = JSON.parse(localStorage.getItem(LS_RECENT) || '[]');
+    list.unshift({ name, ts: Date.now() });
+    localStorage.setItem(LS_RECENT, JSON.stringify(list.slice(0, 10)));
+  } catch(e){}
+}
+
+// ============================================================
+// START
+// ============================================================
+function start(){ diag('DOM ready — calling boot()'); boot(); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();
+
+// Safety net
+setTimeout(() => {
+  const e = getEls();
+  if (e.loading && e.loading.style.display !== 'none'){
+    showError('JS did not initialize in 5s. Reload with ?clearcache=1');
+  }
+}, 5000);
+
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎚️ Mixer 3.0</h2>
+<div id="mxError" style="display:none;background:#2a1010;border:1px solid #ff5a5a;
+  color:#ffaaaa;padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:monospace;font-size:.8rem;"></div>
+<div id="mxLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+
+<div id="mxMain" style="display:none;">
+  <div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;
+    padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;
+    border-radius:14px;align-items:center;">
+    <button id="mxPlay" class="btn gold">▶ Play</button>
+    <button id="mxStop" class="btn">⏹ Stop</button>
+    <label style="color:#aaa;">BPM
+      <input type="number" id="mxBpm" value="90" min="40" max="240" style="width:70px;">
+    </label>
+    <button id="mxMetro" class="btn" style="padding:6px 12px;">🕰 Metronome</button>
+    <span id="mxPos" style="margin-left:auto;font-family:monospace;color:var(--gold);">001:01:000</span>
+  </div>
+  <div id="mxStrips" style="display:flex;gap:8px;overflow-x:auto;padding:12px;
+    background:#0e0e18;border-radius:16px;border:1px solid #2a2a3a;min-height:220px;"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    const LABELS = ['Drums','Bass','Lead','Chords','Pad','Arp','Pluck','Bell',
+                    'Strings','Brass','Wood','Vox','FX1','FX2','Aux1','Aux2'];
+    for (let i = 0; i < 16; i++)
+      Orriphael.createTrack('ch' + (i + 1), { label: LABELS[i] });
+
+    const c = $('mxStrips');
+    c.innerHTML = '';
+    Orriphael.tracks.forEach((t, id) => {
+      const strip = document.createElement('div');
+      strip.style.cssText = 'width:80px;padding:8px;background:#181824;border-radius:12px;text-align:center;border:1px solid #2a2a3a;display:flex;flex-direction:column;gap:6px;';
+      strip.innerHTML = `
+        <div style="font-size:.62rem;color:var(--gold);text-transform:uppercase;">${t.label}</div>
+        <div style="height:56px;width:8px;background:#000;border-radius:4px;margin:0 auto;position:relative;overflow:hidden;">
+          <div data-meter="${id}" style="position:absolute;bottom:0;width:100%;height:0%;background:linear-gradient(to top,#3ddc84,#ffd166);transition:height .05s;"></div>
+        </div>
+        <input type="range" class="fader" data-track="${id}" orient="vertical" min="0" max="1" step="0.01" value="0.8" style="width:6px;height:90px;-webkit-appearance:slider-vertical;writing-mode:bt-lr;margin:0 auto;">
+        <input type="range" class="pan" data-track="${id}" min="-1" max="1" step="0.01" value="0" style="width:60px;margin:0 auto;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <button class="mute" data-track="${id}" style="font-size:.6rem;padding:2px 6px;border-radius:6px;background:#1e1e2c;color:#aaa;border:1px solid #2a2a3a;cursor:pointer;">M</button>
+          <button class="solo" data-track="${id}" style="font-size:.6rem;padding:2px 6px;border-radius:6px;background:#1e1e2c;color:#aaa;border:1px solid #2a2a3a;cursor:pointer;">S</button>
+        </div>`;
+      c.appendChild(strip);
+    });
+
+    c.addEventListener('input', e => {
+      const id = e.target.dataset.track;
+      if (!id) return;
+      if (e.target.classList.contains('fader')) Orriphael.setVolume(id, parseFloat(e.target.value));
+      if (e.target.classList.contains('pan')) Orriphael.setPan(id, parseFloat(e.target.value));
+    });
+    c.addEventListener('click', e => {
+      const id = e.target.dataset.track;
+      if (!id) return;
+      if (e.target.classList.contains('mute')) {
+        const t = Orriphael.tracks.get(id);
+        Orriphael.setMute(id, !t.state.muted);
+      }
+      if (e.target.classList.contains('solo')) {
+        const t = Orriphael.tracks.get(id);
+        Orriphael.setSolo(id, !t.state.soloed);
+      }
+    });
+
+    $('mxPlay').onclick = () => Orriphael.play();
+    $('mxStop').onclick = () => Orriphael.stop();
+    $('mxBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
+    $('mxMetro').onclick = () => {
+      Orriphael.metronome = !Orriphael.metronome;
+      $('mxMetro').style.background = Orriphael.metronome ? '#d4af37' : '';
+    };
+
+    setInterval(() => {
+      Orriphael.tracks.forEach((t, id) => {
+        const lvl = Orriphael.trackLevel(id);
+        const el = document.querySelector(`[data-meter="${id}"]`);
+        if (el) el.style.height = (lvl * 100).toFixed(0) + '%';
+      });
+      const p = Orriphael.getPosition();
+      const bar = Math.floor(p / 4) + 1;
+      $('mxPos').textContent = String(bar).padStart(3, '0') + ':01:000';
+    }, 80);
+
+    $('mxLoading').style.display = 'none';
+    $('mxMain').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    $('mxError').style.display = 'block';
+    $('mxError').textContent = '⚠ ' + err.message;
+    $('mxLoading').style.display = 'none';
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
+{% endblock %}

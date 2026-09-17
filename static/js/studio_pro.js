@@ -1,420 +1,922 @@
-/**
- * Studio Pro – Industrial‑Grade Production Suite
- * Full implementation: sequencer, chakra tuner, recording, export WAV, auto‑save, project I/O.
- * Depends on global AudioEngine (from studio.js)
- */
+/* ============================================================
+   STUDIO PRO 2.0 — External module
+   Matches templates/studio_pro.html features exactly.
+   ============================================================ */
+(function () {
+'use strict';
 
-class StudioPro {
-  static engine = null;
-  static db = null;
-  static isPlaying = false;
-  static currentStep = 0;
-  static stepInterval = null;
-  static bpm = 90;
-  static tracks = [
-    { id: 'drums', label: '🥁 DRUMS', samples: ['kick', 'snare', 'hihat', 'clap'], pattern: new Array(16).fill(false), volume: 0.8, pan: 0, muted: false },
-    { id: 'bass', label: '🎸 BASS', samples: ['bass'], pattern: new Array(16).fill(false), volume: 0.8, pan: 0, muted: false },
-    { id: 'lead', label: '✨ LEAD', samples: ['lead'], pattern: new Array(16).fill(false), volume: 0.8, pan: 0, muted: false },
-    { id: 'chords', label: '🎹 CHORDS', samples: ['chords'], pattern: new Array(16).fill(false), volume: 0.8, pan: 0, muted: false }
-  ];
-  static sampleMap = {
-    kick: '/static/audio/kick.ogg', snare: '/static/audio/snare.ogg', hihat: '/static/audio/hihat.ogg',
-    clap: '/static/audio/clap.ogg', bass: '/static/audio/bass_808.ogg', lead: '/static/audio/lead_synth.ogg',
-    chords: '/static/audio/chords_pad.ogg'
+const diag = msg => {
+  console.log('[SP]', msg);
+  const d = document.getElementById('spDiag');
+  if (d) d.textContent = 'diagnostic: ' + msg;
+};
+diag('studio_pro.js starting');
+
+const LS_KEY = 'orriphael-studio-pro-v2';
+const LS_RECENT = 'orriphael-recent-projects';
+
+const TRACK_PRESETS = [
+  { id:'drums',  label:'🥁 Drums',  inst:null,                              freq:null   },
+  { id:'bass',   label:'🎸 Bass',   inst:{cat:'bass',    name:'808 Sub'},         freq:55.00 },
+  { id:'lead',   label:'✨ Lead',   inst:{cat:'synth',   name:'Orriphael Prime'}, freq:440.00 },
+  { id:'chords', label:'🎹 Chords', inst:{cat:'keys',    name:'Rhodes EP'},       freq:261.63 },
+  { id:'strings',label:'🎻 Strings',inst:{cat:'strings', name:'Violin'},          freq:196.00 },
+  { id:'brass',  label:'🎺 Brass',  inst:{cat:'brass',   name:'Trumpet'},         freq:233.08 },
+  { id:'pad',    label:'🌫 Pad',    inst:{cat:'pads',    name:'Warm Pad'},        freq:130.81 },
+  { id:'vox',    label:'🎙 Vox',    inst:{cat:'world',   name:'Choir Aah'},       freq:329.63 }
+];
+
+const CHAKRAS = [
+  { id:'root',  label:'🌍 Root',   freq:139.0 },
+  { id:'sacral',label:'🍊 Sacral', freq:417.0 },
+  { id:'solar', label:'☀️ Solar',  freq:528.0 },
+  { id:'heart', label:'💚 Heart',  freq:639.0 },
+  { id:'throat',label:'🎤 Throat', freq:741.0 },
+  { id:'third', label:'👁️ 3rd Eye',freq:852.0 },
+  { id:'crown', label:'👑 Crown',  freq:963.0 },
+  { id:'a432',  label:'🎵 A=432',  freq:432.0 }
+];
+
+const VEL_CYCLE   = [0.25, 0.5, 0.75, 1.0];
+const PITCH_CYCLE = [-12, -5, 0, 5, 12];
+
+const state = {
+  engine:null, drums:null, instruments:{},
+  bpm:90, swing:0, patternLength:16,
+  isPlaying:false, currentStep:0, stepTimer:null,
+  currentScene:'A', songMode:false, songChain:['A','A','B','A'], chainIndex:0,
+  scenes:{ A:null, B:null, C:null, D:null },
+  tracks:[],
+  undoStack:[], redoStack:[],
+  lastBlob:null, recTimer:null, recStart:0,
+  activeChakras:new Map(),
+  autoSaveTimer:null,
+  dirty:false
+};
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function getEls(){
+  return {
+    errBox:  document.getElementById('spError'),
+    loading: document.getElementById('spLoading'),
+    main:    document.getElementById('spMain')
   };
-  static chakras = [
-    { id: 'root', label: '🌍 Root (139Hz)', freq: 139 },
-    { id: 'sacral', label: '🍊 Sacral (417Hz)', freq: 417 },
-    { id: 'solar', label: '☀️ Solar Plexus (528Hz)', freq: 528 },
-    { id: 'heart', label: '💚 Heart (639Hz)', freq: 639 },
-    { id: 'throat', label: '🎤 Throat (741Hz)', freq: 741 },
-    { id: 'third', label: '👁️ Third Eye (852Hz)', freq: 852 },
-    { id: 'crown', label: '👑 Crown (963Hz)', freq: 963 }
-  ];
-  static activeOscillators = {};
-  static mediaRecorder = null;
-  static recordedChunks = [];
-  static lastBlob = null;
-  static autoSaveInterval = null;
-  static projectName = 'Untitled';
+}
+function showError(msg){
+  const e = getEls();
+  console.error('[SP]', msg);
+  if (e.errBox){ e.errBox.style.display = 'block'; e.errBox.textContent = '⚠ ' + msg; }
+  if (e.loading) e.loading.style.display = 'none';
+  diag('ERROR: ' + msg);
+}
+function showMain(){
+  const e = getEls();
+  if (e.errBox)  e.errBox.style.display  = 'none';
+  if (e.loading) e.loading.style.display = 'none';
+  if (e.main)    e.main.style.display    = 'block';
+}
+function toast(msg){
+  const t = document.getElementById('spToast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function emptyPattern(len){
+  return Array.from({ length: len }, () => ({ on:false, vel:1, pitch:0 }));
+}
+function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
 
-  static async init() {
-    // Wait for engine
-    if (!window.rackEngine) {
-      await new Promise(resolve => {
-        const check = setInterval(() => {
-          if (window.rackEngine) { clearInterval(check); resolve(); }
-        }, 100);
-        setTimeout(resolve, 2000);
-      });
-    }
-    this.engine = window.rackEngine;
-    this.db = window.rackDB || null;
-    if (this.engine && !this.engine.isInitialized) await this.engine.init();
-    // Preload samples
-    if (this.engine) {
-      for (const [key, url] of Object.entries(this.sampleMap)) {
-        this.engine.loadSample(key, url).catch(e => console.warn(`Sample ${key} not found`));
+// ============================================================
+// STATE / SCENES
+// ============================================================
+function initScenes(){
+  state.tracks = TRACK_PRESETS.map(t => ({
+    id:t.id, label:t.label, instSpec:t.inst, freq:t.freq,
+    volume:0.8, pan:0, muted:false, solo:false
+  }));
+  ['A','B','C','D'].forEach(sc => {
+    state.scenes[sc] = {};
+    state.tracks.forEach(t => {
+      state.scenes[sc][t.id] = emptyPattern(state.patternLength);
+    });
+  });
+}
+function currentPattern(trackId){
+  return state.scenes[state.currentScene][trackId];
+}
+
+// ============================================================
+// UNDO / REDO
+// ============================================================
+function snapshot(){
+  return deepClone({
+    scenes: state.scenes,
+    tracks: state.tracks.map(t => ({ id:t.id, volume:t.volume, pan:t.pan, muted:t.muted })),
+    currentScene: state.currentScene,
+    bpm: state.bpm,
+    swing: state.swing,
+    patternLength: state.patternLength,
+    songChain: state.songChain
+  });
+}
+function pushUndo(){
+  state.undoStack.push(snapshot());
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  state.redoStack.length = 0;
+  state.dirty = true;
+}
+function undo(){
+  if (!state.undoStack.length){ toast('Nothing to undo'); return; }
+  state.redoStack.push(snapshot());
+  restoreSnapshot(state.undoStack.pop());
+  toast('↶ Undo');
+}
+function redo(){
+  if (!state.redoStack.length){ toast('Nothing to redo'); return; }
+  state.undoStack.push(snapshot());
+  restoreSnapshot(state.redoStack.pop());
+  toast('↷ Redo');
+}
+function restoreSnapshot(s){
+  state.scenes = s.scenes;
+  s.tracks.forEach(ts => {
+    const t = state.tracks.find(x => x.id === ts.id);
+    if (t){ t.volume = ts.volume; t.pan = ts.pan; t.muted = ts.muted; }
+  });
+  state.currentScene = s.currentScene;
+  state.bpm = s.bpm;
+  state.swing = s.swing;
+  state.patternLength = s.patternLength;
+  state.songChain = s.songChain;
+  syncControls();
+  buildSequencer();
+  rebuildChainSlots();
+}
+function syncControls(){
+  const $ = id => document.getElementById(id);
+  if ($('spBpm'))        $('spBpm').value = state.bpm;
+  if ($('spSwing'))      $('spSwing').value = state.swing;
+  if ($('spSwingVal'))   $('spSwingVal').textContent = state.swing + '%';
+  if ($('spLength'))     $('spLength').value = state.patternLength;
+  document.querySelectorAll('.sp-scene').forEach(b =>
+    b.classList.toggle('active', b.dataset.scene === state.currentScene));
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+async function boot(){
+  try {
+    diag('checking dependencies');
+    if (!window.Orriphael)             throw new Error('orriphael-engine.js not loaded');
+    if (!window.OrriphaelInstruments)  throw new Error('orriphael-instruments.js not loaded');
+    diag('deps OK');
+
+    diag('initialising audio…');
+    await Promise.race([
+      window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init(),
+      new Promise(r => setTimeout(r, 2000))
+    ]);
+    diag('audio ctx: ' + (window.Orriphael.ctx ? window.Orriphael.ctx.state : 'missing'));
+
+    state.engine = window.Orriphael;
+    state.drums  = new OrriphaelInstruments.SpiralDrums();
+
+    diag('loading instruments');
+    state.tracks = [];
+    TRACK_PRESETS.forEach(p => {
+      let inst = null;
+      if (p.inst){
+        try { inst = OrriphaelInstruments.create(p.inst.cat, p.inst.name); }
+        catch(e){ console.warn('Instrument failed:', p.id, e.message); }
       }
-    }
-    this.buildUI();
-    this.attachEvents();
-    this.startAutoSave();
-    this.updateStatus('Studio Pro ready');
-  }
-
-  static buildUI() {
-    const container = document.getElementById('tracksContainer');
-    if (!container) return;
-    container.innerHTML = '';
-    this.tracks.forEach((track) => {
-      const trackDiv = document.createElement('div');
-      trackDiv.className = 'track-row';
-      trackDiv.dataset.track = track.id;
-      trackDiv.innerHTML = `
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-          <strong style="width:80px;">${track.label}</strong>
-          <button class="btn-pro solo-track" data-track="${track.id}" style="padding:4px 12px;">Solo</button>
-          <button class="btn-pro mute-track" data-track="${track.id}" style="padding:4px 12px;">Mute</button>
-          <span style="flex:1"></span>
-          <span>Vol</span>
-          <input type="range" class="track-vol" data-track="${track.id}" min="0" max="1" step="0.01" value="${track.volume}" style="width:80px;">
-          <span>Pan</span>
-          <input type="range" class="track-pan" data-track="${track.id}" min="-1" max="1" step="0.01" value="${track.pan}" style="width:60px;">
-        </div>
-        <div class="step-grid" data-track="${track.id}" style="display:grid; grid-template-columns:repeat(16,1fr); gap:6px;">
-          ${track.pattern.map((active, i) => `<div class="seq-step ${active ? 'active' : ''}" data-step="${i}">${i+1}</div>`).join('')}
-        </div>
-      `;
-      container.appendChild(trackDiv);
-    });
-    // Step clicks
-    document.querySelectorAll('.step-grid').forEach(grid => {
-      const trackId = grid.dataset.track;
-      const steps = grid.querySelectorAll('.seq-step');
-      steps.forEach((step, i) => {
-        step.addEventListener('click', () => {
-          const track = this.tracks.find(t => t.id === trackId);
-          if (track) {
-            track.pattern[i] = !track.pattern[i];
-            step.classList.toggle('active', track.pattern[i]);
-          }
-        });
-      });
-    });
-    // Track volume
-    document.querySelectorAll('.track-vol').forEach(slider => {
-      slider.addEventListener('input', (e) => {
-        const trackId = e.target.dataset.track;
-        const val = parseFloat(e.target.value);
-        const track = this.tracks.find(t => t.id === trackId);
-        if (track) track.volume = val;
-        if (!track.muted && this.engine && this.engine.trackGains[trackId])
-          this.engine.trackGains[trackId].gain.value = val;
-      });
-    });
-    document.querySelectorAll('.track-pan').forEach(slider => {
-      slider.addEventListener('input', (e) => {
-        const trackId = e.target.dataset.track;
-        const val = parseFloat(e.target.value);
-        const track = this.tracks.find(t => t.id === trackId);
-        if (track) track.pan = val;
-        // pan not implemented in basic engine, but stored for export
-      });
-    });
-    // Solo / Mute
-    document.querySelectorAll('.solo-track').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const trackId = btn.dataset.track;
-        this.tracks.forEach(t => {
-          const isSolo = t.id === trackId;
-          t.muted = !isSolo;
-          if (this.engine && this.engine.trackGains[t.id]) {
-            this.engine.trackGains[t.id].gain.value = isSolo ? t.volume : 0;
-          }
-        });
-        this.updateStatus(`Solo: ${trackId}`);
-      });
-    });
-    document.querySelectorAll('.mute-track').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const trackId = btn.dataset.track;
-        const track = this.tracks.find(t => t.id === trackId);
-        if (track) {
-          track.muted = !track.muted;
-          if (this.engine && this.engine.trackGains[trackId]) {
-            this.engine.trackGains[trackId].gain.value = track.muted ? 0 : track.volume;
-          }
-        }
-      });
+      state.instruments[p.id] = inst;
     });
 
-    // Chakra UI
-    const chakraContainer = document.getElementById('chakraListPro');
-    if (chakraContainer) {
-      chakraContainer.innerHTML = '';
-      this.chakras.forEach(c => {
-        const div = document.createElement('div');
-        div.className = 'chakra-pill';
-        div.innerHTML = `
-          <span>${c.label}</span>
-          <div>
-            <button class="btn-pro play-chakra" data-freq="${c.freq}" data-id="${c.id}" style="padding:4px 12px;">▶</button>
-            <button class="btn-pro stop-chakra" data-id="${c.id}" style="padding:4px 12px;">■</button>
-          </div>
-        `;
-        chakraContainer.appendChild(div);
-      });
-      document.querySelectorAll('.play-chakra').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const freq = parseFloat(btn.dataset.freq);
-          const id = btn.dataset.id;
-          if (this.engine) this.engine.startChakra(id, freq);
-        });
-      });
-      document.querySelectorAll('.stop-chakra').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          if (this.engine) this.engine.stopChakra(btn.dataset.id);
-        });
-      });
-    }
-  }
+    diag('initialising scenes');
+    initScenes();
 
-  static attachEvents() {
-    document.getElementById('globalPlayBtn')?.addEventListener('click', () => this.startPlayback());
-    document.getElementById('globalStopBtn')?.addEventListener('click', () => this.stopPlayback());
-    document.getElementById('saveProjectBtn')?.addEventListener('click', () => this.saveProject());
-    document.getElementById('loadProjectBtn')?.addEventListener('click', () => document.getElementById('loadProjectFile')?.click());
-    document.getElementById('loadProjectFile')?.addEventListener('change', (e) => this.loadProjectFromFile(e));
-    document.getElementById('bpmControl')?.addEventListener('change', (e) => {
-      this.bpm = parseInt(e.target.value);
-      if (this.isPlaying) this.restartPlayback();
-    });
-    document.getElementById('masterVol')?.addEventListener('input', (e) => {
-      if (this.engine) this.engine.setMasterVolume(parseFloat(e.target.value));
-    });
-    document.getElementById('proStartRec')?.addEventListener('click', () => this.startRecording());
-    document.getElementById('proStopRec')?.addEventListener('click', () => this.stopRecording());
-    document.getElementById('proDownloadRec')?.addEventListener('click', () => this.downloadRecording());
-    document.getElementById('exportMixBtn')?.addEventListener('click', () => this.exportMix());
-    document.getElementById('projectNameInput')?.addEventListener('change', (e) => {
-      this.projectName = e.target.value;
-    });
-  }
+    diag('restoring auto-save');
+    await restoreAutoSave();
 
-  static startPlayback() {
-    if (this.isPlaying) return;
-    this.isPlaying = true;
-    const stepDuration = (60 / this.bpm) / 4;
-    this.currentStep = 0;
-    this.stepInterval = setInterval(() => {
-      // Highlight
-      document.querySelectorAll('.seq-step').forEach(step => {
-        const stepIdx = parseInt(step.dataset.step);
-        if (stepIdx === this.currentStep) step.classList.add('playing');
-        else step.classList.remove('playing');
-      });
-      // Play
-      this.tracks.forEach(track => {
-        if (!track.muted && track.pattern[this.currentStep]) {
-          let sampleKey = track.id === 'drums' ? ['kick','snare','hihat','clap'][this.currentStep % 4] : track.id;
-          if (!this.engine.buffers[sampleKey]) sampleKey = 'kick';
-          this.engine.playSample(sampleKey, 0, track.volume, track.id);
-        }
-      });
-      this.currentStep = (this.currentStep + 1) % 16;
-    }, stepDuration * 1000);
-    this.updateStatus('Playing');
-  }
+    diag('building UI');
+    buildSequencer();
+    buildChakraBank();
+    attachEvents();
+    startClock();
+    rebuildChainSlots();
+    syncControls();
 
-  static stopPlayback() {
-    if (!this.isPlaying) return;
-    this.isPlaying = false;
-    clearInterval(this.stepInterval);
-    document.querySelectorAll('.seq-step').forEach(step => step.classList.remove('playing'));
-    this.updateStatus('Stopped');
-  }
+    showMain();
+    document.getElementById('spSeqStatus').textContent =
+      'Ready · ' + state.tracks.length + ' tracks · ' + state.patternLength + ' steps';
+    diag('READY');
 
-  static restartPlayback() {
-    if (this.isPlaying) {
-      this.stopPlayback();
-      setTimeout(() => this.startPlayback(), 50);
-    }
-  }
-
-  static async saveProject(silent = false) {
-    const name = this.projectName || prompt('Project name:', `proj_${Date.now()}`);
-    if (!name) return;
-    this.projectName = name;
-    const payload = {
-      name, bpm: this.bpm,
-      tracks: this.tracks.map(t => ({ id: t.id, pattern: t.pattern, volume: t.volume, pan: t.pan })),
-      created: Date.now()
-    };
-    try {
-      const res = await fetch('/api/save-project', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!silent) alert(`✅ Project saved: ${data.filename || data.id}`);
-      this.updateStatus(`Saved: ${name}`);
-    } catch(e) {
-      if (this.db && this.db.saveProject) {
-        const id = await this.db.saveProject(payload);
-        if (!silent) alert(`💾 Saved locally (IndexedDB) id: ${id}`);
-      } else if (!silent) alert('❌ Save failed: server offline and no local DB');
-    }
-  }
-
-  static async loadProjectFromFile(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const text = await file.text();
-    const proj = JSON.parse(text);
-    this.bpm = proj.bpm;
-    document.getElementById('bpmControl').value = this.bpm;
-    proj.tracks.forEach(savedTrack => {
-      const track = this.tracks.find(t => t.id === savedTrack.id);
-      if (track) {
-        track.pattern = savedTrack.pattern;
-        track.volume = savedTrack.volume !== undefined ? savedTrack.volume : 0.8;
-        track.pan = savedTrack.pan !== undefined ? savedTrack.pan : 0;
-      }
-    });
-    this.buildUI();
-    this.updateStatus(`Loaded: ${proj.name}`);
-    event.target.value = '';
-  }
-
-  static async startRecording() {
-    if (!this.engine || !this.engine.getMediaStream) {
-      alert("Recording not supported in this browser");
-      return;
-    }
-    const stream = this.engine.getMediaStream();
-    if (!stream) { alert("No media stream from audio engine"); return; }
-    this.recordedChunks = [];
-    this.mediaRecorder = new MediaRecorder(stream);
-    this.mediaRecorder.ondataavailable = (ev) => { if (ev.data.size) this.recordedChunks.push(ev.data); };
-    this.mediaRecorder.onstop = () => {
-      this.lastBlob = new Blob(this.recordedChunks, { type: 'audio/webm' });
-      this.updateStatus("Recording saved");
-    };
-    this.mediaRecorder.start();
-    this.updateStatus("🔴 Recording...");
-  }
-
-  static stopRecording() {
-    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
-      this.mediaRecorder.stop();
-      this.updateStatus("Recording stopped");
-    }
-  }
-
-  static downloadRecording() {
-    if (!this.lastBlob) { alert("No recording available"); return; }
-    const url = URL.createObjectURL(this.lastBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `racksson_pro_${Date.now()}.webm`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  static async exportMix() {
-    if (!this.engine) return alert('Engine not ready');
-    const ctx = this.engine.ctx;
-    const sampleRate = ctx.sampleRate;
-    const duration = 16 * (60 / this.bpm) / 4; // 16 steps = 1 bar, we'll render 2 bars for safety
-    const offline = new OfflineAudioContext(2, Math.floor(sampleRate * duration), sampleRate);
-    // Dummy rendering: create oscillator per step
-    const playStep = (track, stepIndex) => {
-      const freq = track.id === 'drums' ? [80, 160, 40, 120][stepIndex % 4] : 
-                   track.id === 'bass' ? 80 : 
-                   track.id === 'lead' ? 440 : 
-                   track.id === 'chords' ? 523 : 440;
-      const osc = offline.createOscillator();
-      const gain = offline.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.value = freq;
-      gain.gain.value = track.volume * 0.5;
-      osc.connect(gain);
-      const panNode = offline.createStereoPanner();
-      panNode.pan.value = track.pan || 0;
-      gain.connect(panNode);
-      panNode.connect(offline.destination);
-      osc.start(stepIndex * (60 / this.bpm) / 4);
-      osc.stop((stepIndex + 0.3) * (60 / this.bpm) / 4);
-    };
-    for (let step = 0; step < 16; step++) {
-      this.tracks.forEach(track => {
-        if (!track.muted && track.pattern[step]) {
-          playStep(track, step);
-        }
-      });
-    }
-    const buffer = await offline.startRendering();
-    const wav = this.bufferToWav(buffer);
-    const blob = new Blob([wav], { type: 'audio/wav' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `racksson_export_${Date.now()}.wav`;
-    a.click();
-    URL.revokeObjectURL(url);
-    this.updateStatus('Mix exported as WAV');
-  }
-
-  static bufferToWav(buffer) {
-    const numChannels = buffer.numberOfChannels;
-    const sampleRate = buffer.sampleRate;
-    const length = buffer.length * numChannels * 2;
-    const data = new DataView(new ArrayBuffer(44 + length));
-    const writeString = (offset, str) => {
-      for (let i = 0; i < str.length; i++) data.setUint8(offset + i, str.charCodeAt(i));
-    };
-    writeString(0, 'RIFF');
-    data.setUint32(4, 36 + length, true);
-    writeString(8, 'WAVE');
-    writeString(12, 'fmt ');
-    data.setUint32(16, 16, true);
-    data.setUint16(20, 1, true);
-    data.setUint16(22, numChannels, true);
-    data.setUint32(24, sampleRate, true);
-    data.setUint32(28, sampleRate * numChannels * 2, true);
-    data.setUint16(32, numChannels * 2, true);
-    data.setUint16(34, 16, true);
-    writeString(36, 'data');
-    data.setUint32(40, length, true);
-    const channelData = [];
-    for (let ch = 0; ch < numChannels; ch++) {
-      channelData.push(buffer.getChannelData(ch));
-    }
-    let offset = 44;
-    for (let i = 0; i < buffer.length; i++) {
-      for (let ch = 0; ch < numChannels; ch++) {
-        const sample = Math.max(-1, Math.min(1, channelData[ch][i]));
-        data.setInt16(offset, sample * 0x7FFF, true);
-        offset += 2;
-      }
-    }
-    return data.buffer;
-  }
-
-  static startAutoSave() {
-    if (this.autoSaveInterval) clearInterval(this.autoSaveInterval);
-    this.autoSaveInterval = setInterval(() => {
-      if (this.isPlaying || this.lastBlob) {
-        this.saveProject(true);
-      }
-    }, 30000);
-  }
-
-  static updateStatus(msg) {
-    const el = document.getElementById('studioStatusMsg');
-    if (el) el.innerText = msg;
+    state.autoSaveTimer = setInterval(autoSave, 30000);
+  } catch(err){
+    showError(err.message + ' — tap to reload');
+    document.body.addEventListener('click', () => location.reload(), { once:true });
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => StudioPro.init());
+// ============================================================
+// SEQUENCER
+// ============================================================
+function buildSequencer(){
+  const c = document.getElementById('spTracks');
+  if (!c) return;
+  c.innerHTML = '';
+  const len = state.patternLength;
+
+  state.tracks.forEach(track => {
+    const pat = currentPattern(track.id);
+
+    const row = document.createElement('div');
+    row.className = 'sp-track' + (track.muted ? ' muted':'') + (track.solo ? ' solo':'');
+    row.dataset.track = track.id;
+
+    // ---- Header ----
+    const header = document.createElement('div');
+    header.className = 'sp-track-header';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'sp-track-name';
+    nameEl.textContent = track.label;
+    header.appendChild(nameEl);
+
+    // Instrument picker
+    if (track.instSpec){
+      const instSel = document.createElement('select');
+      instSel.className = 'sp-inst-select';
+      instSel.setAttribute('aria-label', 'Instrument');
+      const cat = track.instSpec.cat;
+      const allNames = ({
+        keys:       OrriphaelInstruments.KEYS,
+        strings:    OrriphaelInstruments.STRINGS,
+        brass:      OrriphaelInstruments.BRASS,
+        world:      OrriphaelInstruments.WORLD,
+        synth:      OrriphaelInstruments.SYNTHS,
+        bass:       OrriphaelInstruments.BASS,
+        leads:      OrriphaelInstruments.LEADS,
+        tuned:      OrriphaelInstruments.TUNED_PERC,
+        worldperc:  OrriphaelInstruments.WORLD_PERC,
+        pads:       OrriphaelInstruments.PADS
+      })[cat] || [];
+      allNames.forEach(n => {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        if (n === track.instSpec.name) o.selected = true;
+        instSel.appendChild(o);
+      });
+      instSel.onchange = () => {
+        pushUndo();
+        track.instSpec.name = instSel.value;
+        try { state.instruments[track.id] = OrriphaelInstruments.create(cat, instSel.value); }
+        catch(e){ toast('Load failed: ' + e.message); }
+        toast('→ ' + instSel.value);
+      };
+      header.appendChild(instSel);
+    }
+
+    // Mute / Solo
+    const mBtn = document.createElement('button');
+    mBtn.className = 'sp-mini' + (track.muted ? ' active':'');
+    mBtn.textContent = 'M';
+    mBtn.setAttribute('aria-label', 'Mute ' + track.label);
+    mBtn.onclick = () => { pushUndo(); track.muted = !track.muted; buildSequencer(); };
+    header.appendChild(mBtn);
+
+    const sBtn = document.createElement('button');
+    sBtn.className = 'sp-mini' + (track.solo ? ' active':'');
+    sBtn.textContent = 'S';
+    sBtn.setAttribute('aria-label', 'Solo ' + track.label);
+    sBtn.onclick = () => {
+      pushUndo();
+      track.solo = !track.solo;
+      state.tracks.forEach(t => { if (t.id !== track.id) t.muted = track.solo; });
+      buildSequencer();
+    };
+    header.appendChild(sBtn);
+
+    // Volume
+    const volLabel = document.createElement('span');
+    volLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
+    volLabel.textContent = 'Vol';
+    header.appendChild(volLabel);
+    const volIn = document.createElement('input');
+    volIn.type = 'range'; volIn.min = '0'; volIn.max = '1'; volIn.step = '0.01';
+    volIn.value = track.volume; volIn.style.width = '60px';
+    volIn.setAttribute('aria-label', 'Volume');
+    volIn.oninput = () => track.volume = parseFloat(volIn.value);
+    header.appendChild(volIn);
+
+    // Pan
+    const panLabel = document.createElement('span');
+    panLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
+    panLabel.textContent = 'Pan';
+    header.appendChild(panLabel);
+    const panIn = document.createElement('input');
+    panIn.type = 'range'; panIn.min = '-1'; panIn.max = '1'; panIn.step = '0.01';
+    panIn.value = track.pan; panIn.style.width = '50px';
+    panIn.setAttribute('aria-label', 'Pan');
+    panIn.oninput = () => track.pan = parseFloat(panIn.value);
+    header.appendChild(panIn);
+
+    row.appendChild(header);
+
+    // ---- Steps ----
+    const grid = document.createElement('div');
+    grid.className = 'sp-seq';
+    grid.style.gridTemplateColumns = `repeat(${len}, 1fr)`;
+    grid.setAttribute('role', 'grid');
+
+    for (let s = 0; s < len; s++){
+      const step = document.createElement('div');
+      step.className = 'sp-step';
+      step.dataset.step = s;
+      step.dataset.track = track.id;
+      step.setAttribute('role', 'gridcell');
+      step.setAttribute('aria-label', `${track.label} step ${s+1}`);
+
+      const cell = pat[s];
+      if (cell.on){
+        step.classList.add('active');
+        step.style.opacity = 0.4 + cell.vel * 0.6;
+        if (cell.pitch !== 0){
+          const span = document.createElement('span');
+          span.textContent = (cell.pitch > 0 ? '+' : '') + cell.pitch;
+          span.style.fontSize = '.5rem';
+          step.appendChild(span);
+        }
+      }
+      if (s % 4 === 0){
+        step.textContent = step.textContent || String(s / 4 + 1);
+        step.style.borderLeft = '1px solid #4a4a5a';
+      }
+
+      step.onclick = (e) => {
+        pushUndo();
+        if (e.ctrlKey || e.metaKey){
+          cell.on = false; cell.vel = 1; cell.pitch = 0;
+        } else if (e.shiftKey){
+          const idx = VEL_CYCLE.indexOf(cell.vel);
+          cell.vel = VEL_CYCLE[(idx + 1) % VEL_CYCLE.length];
+          cell.on = true;
+        } else if (e.altKey){
+          const idx = PITCH_CYCLE.indexOf(cell.pitch);
+          cell.pitch = PITCH_CYCLE[(idx + 1) % PITCH_CYCLE.length];
+          cell.on = true;
+        } else {
+          cell.on = !cell.on;
+        }
+        buildSequencer();
+        if (cell.on) triggerTrack(track.id, cell);
+      };
+      grid.appendChild(step);
+    }
+    row.appendChild(grid);
+
+    // ---- Tools ----
+    const tools = document.createElement('div');
+    tools.className = 'sp-tools';
+    const toolDefs = [
+      { label:'↺ Rand',   fn:() => randomizeTrack(track.id) },
+      { label:'4th',      fn:() => fillTrack(track.id, 4) },
+      { label:'8th',      fn:() => fillTrack(track.id, 2) },
+      { label:'16th',     fn:() => fillTrack(track.id, 1) },
+      { label:'← Shift',  fn:() => shiftTrack(track.id, -1) },
+      { label:'→ Shift',  fn:() => shiftTrack(track.id, +1) },
+      { label:'🗑 Clear', fn:() => clearTrack(track.id) }
+    ];
+    toolDefs.forEach(d => {
+      const b = document.createElement('button');
+      b.className = 'sp-mini';
+      b.textContent = d.label;
+      b.onclick = () => { pushUndo(); d.fn(); buildSequencer(); };
+      tools.appendChild(b);
+    });
+    row.appendChild(tools);
+
+    c.appendChild(row);
+  });
+}
+
+function triggerTrack(id, cell){
+  const track = state.tracks.find(t => t.id === id);
+  if (!track || track.muted) return;
+  const vel   = (cell && cell.vel)   || 1;
+  const pitch = (cell && cell.pitch) || 0;
+
+  if (id === 'drums'){
+    const idx = state.currentStep % 16;
+    const padMap = [0,2,1,2,0,2,1,4];
+    state.drums.hit(padMap[idx % padMap.length], null, track.volume * vel);
+    return;
+  }
+  const inst = state.instruments[id];
+  if (!inst || !inst.noteOn) return;
+  const freq = (track.freq || 261.63) * Math.pow(2, pitch / 12);
+  const voice = inst.noteOn(freq, track.volume * vel);
+  setTimeout(() => { if (inst.noteOff) inst.noteOff(voice); }, 250);
+}
+
+// ============================================================
+// TRACK TOOLS
+// ============================================================
+function randomizeTrack(id){
+  const pat = currentPattern(id);
+  pat.forEach(c => { c.on = Math.random() < 0.35; c.vel = 0.5 + Math.random() * 0.5; });
+  toast('Randomized ' + id);
+}
+function fillTrack(id, every){
+  const pat = currentPattern(id);
+  pat.forEach((c, i) => { if (i % every === 0) c.on = true; c.vel = 1; });
+  toast('Filled ' + id);
+}
+function shiftTrack(id, dir){
+  const pat = currentPattern(id);
+  if (dir > 0) pat.unshift(pat.pop()); else pat.push(pat.shift());
+  toast('Shifted ' + id);
+}
+function clearTrack(id){
+  const pat = currentPattern(id);
+  pat.forEach(c => { c.on = false; c.vel = 1; c.pitch = 0; });
+  toast('Cleared ' + id);
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function startClock(){
+  if (state.stepTimer) clearInterval(state.stepTimer);
+  const stepMs = (60 / state.bpm / 4) * 1000;
+  let tick = 0;
+  state.stepTimer = setInterval(() => {
+    if (!state.isPlaying) return;
+    const swung = (tick % 2 === 1) ? (state.swing / 100) * stepMs : 0;
+    if (swung > 0){
+      clearInterval(state.stepTimer);
+      state.stepTimer = setTimeout(() => { executeStep(); startClock(); }, stepMs + swung);
+      return;
+    }
+    executeStep();
+    tick++;
+  }, stepMs);
+}
+function executeStep(){
+  state.tracks.forEach(t => {
+    if (t.muted) return;
+    const pat = currentPattern(t.id);
+    const cell = pat[state.currentStep];
+    if (cell && cell.on) triggerTrack(t.id, cell);
+  });
+  document.querySelectorAll('.sp-step').forEach(el => {
+    const s = parseInt(el.dataset.step);
+    el.classList.toggle('playing', s === state.currentStep);
+  });
+  state.currentStep++;
+
+  if (state.currentStep >= state.patternLength){
+    state.currentStep = 0;
+    if (state.songMode){
+      state.chainIndex++;
+      if (state.chainIndex >= state.songChain.length) state.chainIndex = 0;
+      const nextScene = state.songChain[state.chainIndex];
+      if (nextScene !== state.currentScene && state.scenes[nextScene]){
+        state.currentScene = nextScene;
+        syncControls();
+        buildSequencer();
+      }
+    }
+  }
+}
+
+// ============================================================
+// SONG CHAIN
+// ============================================================
+function rebuildChainSlots(){
+  const c = document.getElementById('spChainSlots');
+  if (!c) return;
+  c.innerHTML = '';
+  state.songChain.forEach((sc, i) => {
+    const slot = document.createElement('span');
+    slot.className = 'sp-songslot' + (i === state.chainIndex ? ' current':'');
+    slot.textContent = sc;
+    slot.onclick = () => { state.chainIndex = i; rebuildChainSlots(); };
+    c.appendChild(slot);
+  });
+}
+
+// ============================================================
+// CHAKRA BANK
+// ============================================================
+function buildChakraBank(){
+  const c = document.getElementById('spChakras');
+  if (!c) return;
+  c.innerHTML = '';
+  CHAKRAS.forEach(ch => {
+    const el = document.createElement('div');
+    el.className = 'sp-chakra';
+    el.innerHTML = `
+      <div>
+        <div class="sp-chakra-label">${ch.label}</div>
+        <div class="sp-chakra-hz">${ch.freq} Hz</div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button class="sp-mini play" data-freq="${ch.freq}" data-id="${ch.id}" aria-label="Play ${ch.label}">▶</button>
+        <button class="sp-mini stop" data-id="${ch.id}" aria-label="Stop ${ch.label}">■</button>
+      </div>`;
+    c.appendChild(el);
+  });
+  c.onclick = e => {
+    const id = e.target.dataset.id;
+    const freq = parseFloat(e.target.dataset.freq);
+    if (e.target.classList.contains('play') && id) startChakra(id, freq);
+    if (e.target.classList.contains('stop') && id) stopChakra(id);
+  };
+}
+function startChakra(id, freq){
+  stopChakra(id);
+  if (!state.engine || !state.engine.ctx) return;
+  const ctx = state.engine.ctx;
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  o.connect(g); g.connect(state.engine.master); o.start();
+  g.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.25);
+  state.activeChakras.set(id, { o, g });
+}
+function stopChakra(id){
+  const v = state.activeChakras.get(id);
+  if (!v) return;
+  const ctx = state.engine.ctx;
+  v.g.gain.cancelScheduledValues(ctx.currentTime);
+  v.g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+  setTimeout(() => { try { v.o.stop(); } catch(e){}; state.activeChakras.delete(id); }, 450);
+}
+
+// ============================================================
+// EVENTS
+// ============================================================
+function attachEvents(){
+  const $ = id => document.getElementById(id);
+
+  $('spPlay').onclick = () => {
+    if (state.isPlaying) return;
+    state.isPlaying = true; state.currentStep = 0;
+    if (state.songMode) state.chainIndex = 0;
+    $('spSeqStatus').textContent = '▶ Playing';
+    $('spPlay').disabled = true;
+  };
+  $('spStop').onclick = () => {
+    state.isPlaying = false; state.currentStep = 0;
+    document.querySelectorAll('.sp-step').forEach(el => el.classList.remove('playing'));
+    $('spSeqStatus').textContent = 'Stopped';
+    $('spPlay').disabled = false;
+  };
+  $('spBpm').oninput = () => {
+    state.bpm = Math.max(40, Math.min(240, parseInt($('spBpm').value) || 90));
+    startClock();
+  };
+  $('spSwing').oninput = () => {
+    state.swing = parseInt($('spSwing').value);
+    $('spSwingVal').textContent = state.swing + '%';
+  };
+  $('spLength').onchange = () => {
+    pushUndo();
+    state.patternLength = parseInt($('spLength').value);
+    Object.keys(state.scenes).forEach(sc => {
+      Object.keys(state.scenes[sc]).forEach(tid => {
+        const pat = state.scenes[sc][tid];
+        while (pat.length < state.patternLength) pat.push({ on:false, vel:1, pitch:0 });
+        state.scenes[sc][tid] = pat.slice(0, state.patternLength);
+      });
+    });
+    state.currentStep = 0;
+    buildSequencer();
+  };
+  $('spUndo').onclick = undo;
+  $('spRedo').onclick = redo;
+  $('spHelp').onclick = () => $('spHelpModal').classList.add('show');
+
+  document.querySelectorAll('.sp-scene').forEach(b => {
+    b.onclick = () => {
+      state.currentScene = b.dataset.scene;
+      syncControls(); buildSequencer();
+      toast('Scene ' + state.currentScene);
+    };
+  });
+
+  $('spSceneCopy').onclick = () => {
+    pushUndo();
+    const order = ['A','B','C','D'];
+    const i = order.indexOf(state.currentScene);
+    const next = order[(i + 1) % 4];
+    state.scenes[next] = deepClone(state.scenes[state.currentScene]);
+    toast('Copied ' + state.currentScene + ' → ' + next);
+  };
+
+  $('spSongMode').onclick = () => {
+    state.songMode = !state.songMode;
+    $('spSongMode').classList.toggle('active', state.songMode);
+    $('spSongBar').style.display = state.songMode ? 'flex' : 'none';
+    toast(state.songMode ? '🎼 Song chain ON' : 'Song chain OFF');
+  };
+  $('spChainAdd').onclick = () => {
+    state.songChain.push(state.currentScene);
+    rebuildChainSlots();
+  };
+  $('spChainClear').onclick = () => {
+    state.songChain = []; state.chainIndex = 0;
+    rebuildChainSlots();
+  };
+
+  $('spSave').onclick = async () => {
+    const name = $('spProjectName').value.trim() || 'project';
+    const payload = {
+      name, bpm: state.bpm, swing: state.swing,
+      patternLength: state.patternLength,
+      currentScene: state.currentScene,
+      songMode: state.songMode, songChain: state.songChain,
+      tracks: state.tracks.map(t => ({
+        id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
+        volume:t.volume, pan:t.pan, muted:t.muted
+      })),
+      scenes: state.scenes,
+      created: Date.now(),
+      version: '2.0'
+    };
+    try {
+      const res = await fetch('/api/save-project', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok){
+        $('spSeqStatus').textContent = '✅ Saved: ' + (data.filename || data.id);
+        addRecentProject(name);
+        toast('Saved to server');
+        state.dirty = false;
+      } else {
+        $('spSeqStatus').textContent = '❌ ' + (data.error || res.status);
+      }
+    } catch(e){
+      $('spSeqStatus').textContent = '❌ Network error';
+    }
+  };
+  $('spLoad').onclick = () => $('spLoadFile').click();
+  $('spLoadFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      loadProjectData(data);
+      $('spSeqStatus').textContent = '✅ Loaded: ' + (data.name || 'project');
+      toast('Loaded');
+    } catch(e){
+      $('spSeqStatus').textContent = '❌ Invalid file';
+    }
+    e.target.value = '';
+  };
+  $('spExport').onclick = exportWAV;
+
+  $('spRec').onclick = async () => {
+    if (!window.OrriphaelRecord){ $('spRecStatus').textContent = '⚠ Recorder not loaded'; return; }
+    const r = await OrriphaelRecord.start({ instrument:'Studio Pro', bpm: state.bpm });
+    if (!r.ok){ $('spRecStatus').textContent = '❌ ' + r.error; return; }
+    state.recStart = performance.now();
+    state.recTimer = setInterval(() => {
+      const s = (performance.now() - state.recStart) / 1000;
+      const m = Math.floor(s/60), ss = Math.floor(s%60), t = Math.floor((s%1)*10);
+      $('spRecTimer').textContent = String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0') + '.' + t;
+    }, 100);
+    $('spRec').disabled = true;
+    $('spRecStop').disabled = false;
+    $('spRecDownload').disabled = true;
+    $('spRecStatus').textContent = '🔴 Recording…';
+    if (OrriphaelRecord.onLevel)
+      OrriphaelRecord.onLevel = v => { $('spRecMeter').style.width = (v*100).toFixed(0) + '%'; };
+  };
+  $('spRecStop').onclick = async () => {
+    const take = await OrriphaelRecord.stop();
+    clearInterval(state.recTimer);
+    $('spRec').disabled = false;
+    $('spRecStop').disabled = true;
+    if (take){
+      state.lastBlob = take.blob;
+      $('spRecDownload').disabled = false;
+      $('spRecStatus').textContent = '✅ Saved: ' + take.name;
+    } else $('spRecStatus').textContent = 'Stopped';
+  };
+  $('spRecDownload').onclick = () => {
+    if (!state.lastBlob) return;
+    const url = URL.createObjectURL(state.lastBlob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `studio_rec_${Date.now()}.webm`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space'){
+      e.preventDefault();
+      state.isPlaying ? $('spStop').click() : $('spPlay').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){
+      e.preventDefault(); undo();
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' ||
+        (e.key.toLowerCase() === 'z' && e.shiftKey))){
+      e.preventDefault(); redo();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
+      e.preventDefault(); $('spSave').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e'){
+      e.preventDefault(); $('spExport').click();
+    }
+    if (e.key >= '1' && e.key <= '4'){
+      const sc = ['A','B','C','D'][parseInt(e.key) - 1];
+      const btn = document.querySelector(`.sp-scene[data-scene="${sc}"]`);
+      if (btn) btn.click();
+    }
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){
+      $('spRec').click();
+    }
+    if (e.key === '?') $('spHelpModal').classList.toggle('show');
+    if (e.key === 'Escape'){
+      $('spHelpModal').classList.remove('show');
+      state.activeChakras.forEach((_, id) => stopChakra(id));
+    }
+  });
+}
+
+// ============================================================
+// EXPORT WAV
+// ============================================================
+async function exportWAV(){
+  const btn = document.getElementById('spExport');
+  btn.textContent = '⏳ Rendering…';
+  try {
+    const duration = (state.patternLength * (60 / state.bpm / 4)) + 1;
+    const sr = state.engine.ctx.sampleRate;
+    const offline = new OfflineAudioContext(2, sr * duration, sr);
+
+    state.tracks.forEach(track => {
+      if (track.muted) return;
+      const pat = currentPattern(track.id);
+      pat.forEach((cell, s) => {
+        if (!cell.on) return;
+        const t = s * (60 / state.bpm / 4);
+        const freq = (track.freq || 261.63) * Math.pow(2, cell.pitch / 12);
+        const o = offline.createOscillator();
+        o.type = track.id === 'drums' ? 'square' : 'sine';
+        o.frequency.value = freq;
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(track.volume * cell.vel * 0.3, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g); g.connect(offline.destination);
+        o.start(t); o.stop(t + 0.25);
+      });
+    });
+
+    const rendered = await offline.startRendering();
+    const blob = bufferToWav(rendered);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `studio_pro_${Date.now()}.wav`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    document.getElementById('spSeqStatus').textContent = '✅ WAV exported';
+    toast('WAV exported');
+  } catch(e){
+    document.getElementById('spSeqStatus').textContent = '❌ Export: ' + e.message;
+  }
+  btn.textContent = '⬇ EXPORT';
+}
+
+function bufferToWav(buffer){
+  const numCh = buffer.numberOfChannels, sr = buffer.sampleRate;
+  const len = buffer.length * numCh * 2;
+  const d = new DataView(new ArrayBuffer(44 + len));
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); d.setUint32(4, 36+len, true); ws(8,'WAVE'); ws(12,'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, numCh, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr*numCh*2, true);
+  d.setUint16(32, numCh*2, true); d.setUint16(34, 16, true);
+  ws(36,'data'); d.setUint32(40, len, true);
+  const chans = []; for (let c = 0; c < numCh; c++) chans.push(buffer.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < buffer.length; i++) for (let c = 0; c < numCh; c++){
+    const s = Math.max(-1, Math.min(1, chans[c][i]));
+    d.setInt16(off, s * 0x7FFF, true); off += 2;
+  }
+  return new Blob([d.buffer], { type: 'audio/wav' });
+}
+
+// ============================================================
+// AUTO-SAVE
+// ============================================================
+function autoSave(){
+  try {
+    const snap = {
+      name: document.getElementById('spProjectName')?.value || 'Untitled',
+      bpm: state.bpm, swing: state.swing,
+      patternLength: state.patternLength,
+      currentScene: state.currentScene,
+      songMode: state.songMode, songChain: state.songChain,
+      tracks: state.tracks.map(t => ({
+        id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
+        volume:t.volume, pan:t.pan, muted:t.muted
+      })),
+      scenes: state.scenes,
+      savedAt: Date.now()
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(snap));
+    state.dirty = false;
+    console.log('[SP] Auto-saved');
+  } catch(e){ console.warn('Auto-save failed', e); }
+}
+
+async function restoreAutoSave(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (Date.now() - (data.savedAt || 0) > 24*3600*1000) return;
+    loadProjectData(data, true);
+    console.log('[SP] Restored auto-save');
+  } catch(e){ console.warn('Restore failed', e); }
+}
+
+function loadProjectData(data, silent){
+  if (data.bpm) state.bpm = data.bpm;
+  if (data.swing != null) state.swing = data.swing;
+  if (data.patternLength) state.patternLength = data.patternLength;
+  if (data.currentScene) state.currentScene = data.currentScene;
+  if (data.songMode != null) state.songMode = data.songMode;
+  if (data.songChain) state.songChain = data.songChain;
+
+  if (data.tracks){
+    data.tracks.forEach(saved => {
+      const t = state.tracks.find(x => x.id === saved.id);
+      if (t){
+        t.volume = saved.volume ?? t.volume;
+        t.pan = saved.pan ?? t.pan;
+        t.muted = !!saved.muted;
+        if (saved.instSpec) t.instSpec = saved.instSpec;
+      }
+    });
+  }
+  if (data.scenes){
+    Object.keys(data.scenes).forEach(sc => {
+      if (!state.scenes[sc]) state.scenes[sc] = {};
+      Object.keys(data.scenes[sc]).forEach(tid => {
+        const arr = data.scenes[sc][tid];
+        if (Array.isArray(arr)){
+          while (arr.length < state.patternLength)
+            arr.push({ on:false, vel:1, pitch:0 });
+          state.scenes[sc][tid] = arr.slice(0, state.patternLength);
+        }
+      });
+    });
+  }
+  syncControls();
+  buildSequencer();
+  rebuildChainSlots();
+  if (data.name){
+    const inp = document.getElementById('spProjectName');
+    if (inp) inp.value = data.name;
+  }
+  if (!silent) toast('Project loaded');
+}
+
+function addRecentProject(name){
+  try {
+    const list = JSON.parse(localStorage.getItem(LS_RECENT) || '[]');
+    list.unshift({ name, ts: Date.now() });
+    localStorage.setItem(LS_RECENT, JSON.stringify(list.slice(0, 10)));
+  } catch(e){}
+}
+
+// ============================================================
+// START
+// ============================================================
+function start(){
+  diag('DOM ready — calling boot()');
+  boot();
+}
+if (document.readyState === 'loading')
+  document.addEventListener('DOMContentLoaded', start);
+else start();
+
+setTimeout(() => {
+  const e = getEls();
+  if (e.loading && e.loading.style.display !== 'none'){
+    showError('JS did not initialize in 5s. Reload with ?clearcache=1');
+  }
+}, 5000);
+
+})();

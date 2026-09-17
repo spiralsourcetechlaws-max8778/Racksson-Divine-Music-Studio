@@ -1,94 +1,11 @@
 {% extends "base.html" %}
-{% block head %}
-<meta name="description" content="Racksson Recorder – Professional audio capture with waveform" />
-<style>
-  .recorder-container {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 20px;
-  }
-  .recorder-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-  .recorder-header h2 { color: var(--gold); margin: 0; }
-  .recorder-controls {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .waveform-container {
-    background: #0a0a12;
-    border-radius: 24px;
-    padding: 16px;
-    margin: 16px 0;
-    border: 1px solid #2a2a3a;
-    position: relative;
-    height: 120px;
-  }
-  .waveform-container canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-  .recorder-status {
-    display: flex;
-    gap: 20px;
-    align-items: center;
-    margin: 12px 0;
-    padding: 8px 16px;
-    background: rgba(0,0,0,0.4);
-    border-radius: 40px;
-  }
-  .recorder-status .time { font-family: monospace; font-size: 1.2rem; color: var(--gold); }
-  .recorder-status .state { font-weight: bold; }
-  .recording-indicator { display: inline-block; width: 12px; height: 12px; background: #c0392b; border-radius: 50%; animation: blink 0.8s infinite; }
-  .hidden { display: none !important; }
-  .saved-recording {
-    background: #1a1a22;
-    border-radius: 16px;
-    padding: 12px;
-    margin: 6px 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-</style>
-{% endblock %}
 {% block content %}
-<div class="recorder-container">
-  <div class="recorder-header">
-    <h2>🎙️ Professional Recorder</h2>
-    <div class="recorder-controls">
-      <button id="recStartBtn" class="btn" style="background:#c0392b;color:#fff;">🔴 Record</button>
-      <button id="recStopBtn" class="btn" style="background:#2c3e50;" disabled>⏹ Stop</button>
-      <button id="recPlayBtn" class="btn gold" disabled>▶ Play</button>
-      <button id="recDownloadBtn" class="btn" disabled>⬇️ Download</button>
-      <button id="recClearBtn" class="btn">🗑️ Clear</button>
-    </div>
-  </div>
-
-  <div class="recorder-status">
-    <span class="state" id="recState">● Ready</span>
-    <span class="time" id="recTime">00:00</span>
-    <span id="recIndicator" class="recording-indicator hidden"></span>
-  </div>
-
-  <div class="waveform-container">
-    <canvas id="waveformCanvas"></canvas>
-  </div>
-
-  <div style="margin-top: 20px;">
-    <h3>📂 Saved Recordings</h3>
-    <div id="savedRecordingsList"></div>
+<div style="text-align:center;padding:40px 20px;">
+  <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎙 Recorder</h1>
+  <p style="color:#a09a8c;">Capture any instrument and save it as a Take.</p>
+  <div style="margin:24px 0;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+    <a href="{{ url_for('orriphael_recorder') }}" class="btn gold">🎙 Full Recorder</a>
+    <a href="{{ url_for('orriphael_arranger') }}" class="btn">🎼 Arranger</a>
   </div>
 </div>
-{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/recorder.js') }}" defer></script>
 {% endblock %}

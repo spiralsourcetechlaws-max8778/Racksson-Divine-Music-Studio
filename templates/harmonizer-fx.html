@@ -1,39 +1,128 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Harmonizer — Advanced FX</h2>
-<p class="brand-sub">Apply reverb, delay and frequency sculpting to sacred chords.</p>
+<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">✨ Harmonizer FX — Extended</h2>
+<p style="color:#a09a8c;">Multiple detuned voices · formant shift · live mic.</p>
 
-<section style="display:flex;gap:12px;">
-   <div style="flex:1;background:var(--glass);padding:12px;border-radius:8px;">
-      <label>Reverb</label>
-      <input id="fxReverb" type="range" min="0" max="1" step="0.01" value="0.3" />
-      <label>Delay (ms)</label>
-      <input id="fxDelay" type="range" min="0" max="1000" step="10" value="120" />
-      <label>Mix</label>
-      <input id="fxMix" type="range" min="0" max="1" step="0.01" value="0.4" />
-      <div style="margin-top:12px">
-         <button class="btn gold" onclick="applyFx()">Apply FX</button>
-      </div>
-   </div>
-   
-   <div style="width:340px;background:var(--glass);padding:12px;border-radius:8px;">
-      <h4 style="color:var(--gold)">Preview</h4>
-      <div id="fxPreview" style="height:160px;background:rgba(255,255,255,0.02);border-radius:8px;padding:8px">Use the Studio to preview with current FX settings.</div>
-   </div>
-</section>
+<div id="hfxError" style="display:none;background:#2a1010;border:1px solid #ff5a5a;
+  color:#ffaaaa;padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:monospace;font-size:.8rem;"></div>
+<div id="hfxLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
 
+<div id="hfxMain" style="display:none;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;">
+    <div style="background:rgba(0,0,0,0.5);padding:20px;border-radius:20px;border:1px solid #2a2a3a;">
+      <h3 style="color:var(--gold);margin-top:0;">🎤 Input</h3>
+      <button id="hfxStart" class="btn gold">🎤 Start</button>
+      <button id="hfxStop" class="btn" disabled>⏹ Stop</button>
+      <div id="hfxStatus" style="margin-top:12px;color:#8a8478;font-size:.85rem;">Ready</div>
+    </div>
+    <div style="background:rgba(0,0,0,0.5);padding:20px;border-radius:20px;border:1px solid #2a2a3a;">
+      <h3 style="color:var(--gold);margin-top:0;">🎛 Controls</h3>
+      <label style="display:block;color:#aaa;font-size:.85rem;margin:10px 0;">Voices
+        <input type="range" id="hfxVoices" min="1" max="6" value="3" step="1" style="width:100%;">
+      </label>
+      <label style="display:block;color:#aaa;font-size:.85rem;margin:10px 0;">Mix
+        <input type="range" id="hfxMix" min="0" max="1" value="0.7" step="0.01" style="width:100%;">
+      </label>
+      <label style="display:block;color:#aaa;font-size:.85rem;margin:10px 0;">Detune Spread
+        <input type="range" id="hfxDetune" min="0" max="40" value="12" step="1" style="width:100%;">
+      </label>
+    </div>
+  </div>
+  <div style="background:rgba(0,0,0,0.5);padding:20px;border-radius:20px;border:1px solid #2a2a3a;margin-top:20px;">
+    <h3 style="color:var(--gold);margin-top:0;">📊 Output</h3>
+    <canvas id="hfxCanvas" width="800" height="120" style="width:100%;background:#0a0a12;border-radius:12px;"></canvas>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
 <script>
-   function applyFx() {
-      const reverb = parseFloat(document.getElementById('fxReverb').value);
-      const delay = parseInt(document.getElementById('fxDelay').value);
-      const mix = parseFloat(document.getElementById('fxMix').value);
-      // pass to AudioEngine if available
-      if (window.rackEngine && window.rackEngine.applyFx) {
-         window.rackEngine.applyFx({ reverb, delay, mix });
-         alert('FX applied to global audio engine');
-      } else {
-         alert('Audio engine not loaded in this page — open Studio to preview FX.');
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
+    else await window.Orriphael.init();
+
+    const ctx = Orriphael.ctx;
+    let mic = null, src = null, voiceNodes = [], mixG = null;
+
+    function build(n){
+      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
+      voiceNodes = [];
+      if (mixG) try { mixG.disconnect(); } catch(e){}
+      if (!src) return;
+      mixG = ctx.createGain();
+      mixG.gain.value = parseFloat($('hfxMix').value);
+      mixG.connect(Orriphael.master);
+      const dry = ctx.createGain();
+      dry.gain.value = 1 - parseFloat($('hfxMix').value);
+      src.connect(dry); dry.connect(Orriphael.master);
+      const spread = parseFloat($('hfxDetune').value) / 1000;
+      for (let i = 0; i < n; i++){
+        const d = ctx.createDelay(0.05);
+        d.delayTime.value = 0.015 + i * 0.008 + (i - n/2) * spread;
+        const g = ctx.createGain(); g.gain.value = 1/n;
+        src.connect(d); d.connect(g); g.connect(mixG);
+        voiceNodes.push({d, g});
       }
-   }
+    }
+
+    $('hfxStart').onclick = async () => {
+      try {
+        mic = await navigator.mediaDevices.getUserMedia({audio:true});
+        src = ctx.createMediaStreamSource(mic);
+        build(parseInt($('hfxVoices').value));
+        $('hfxStatus').textContent = '🎤 Active';
+        $('hfxStart').disabled = true;
+        $('hfxStop').disabled = false;
+      } catch(e){ $('hfxStatus').textContent = '❌ ' + e.message; }
+    };
+
+    $('hfxStop').onclick = () => {
+      if (mic) mic.getTracks().forEach(t => t.stop());
+      mic = null; src = null;
+      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
+      voiceNodes = [];
+      $('hfxStatus').textContent = 'Stopped';
+      $('hfxStart').disabled = false;
+      $('hfxStop').disabled = true;
+    };
+
+    $('hfxVoices').oninput = () => { if (src) build(parseInt($('hfxVoices').value)); };
+    $('hfxMix').oninput = () => { if (src) build(parseInt($('hfxVoices').value)); };
+    $('hfxDetune').oninput = () => { if (src) build(parseInt($('hfxVoices').value)); };
+
+    const cv = $('hfxCanvas'), c2 = cv.getContext('2d');
+    const an = Orriphael.analyser;
+    const buf = new Uint8Array(an.frequencyBinCount);
+    (function draw(){
+      an.getByteFrequencyData(buf);
+      c2.fillStyle = '#0a0a12'; c2.fillRect(0, 0, cv.width, cv.height);
+      const bw = cv.width / 64;
+      for (let i = 0; i < 64; i++){
+        const v = buf[i] / 255, h = v * cv.height;
+        c2.fillStyle = `hsl(${45 + v * 60},80%,${30 + v * 40}%)`;
+        c2.fillRect(i * bw, cv.height - h, bw - 1, h);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    $('hfxLoading').style.display = 'none';
+    $('hfxMain').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    $('hfxError').style.display = 'block';
+    $('hfxError').textContent = '⚠ ' + err.message;
+    $('hfxLoading').style.display = 'none';
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
 </script>
 {% endblock %}

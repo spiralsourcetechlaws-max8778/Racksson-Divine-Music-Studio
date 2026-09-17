@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block head %}<title>Orriphael Samplers + Bass</title>{% endblock %}
+{% block content %}
+<h2 style="color:var(--gold); font-family:'Cinzel Decorative',serif;">🎙 Orriphael Samplers + Bass</h2>
+<div class="op-transport" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0;padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;border-radius:14px;">
+  <select id="sEng" style="background:#0a0a12;color:var(--gold);border:none;padding:6px;border-radius:8px;">
+    <option value="choir">Divine Choir</option><option value="bass">Bass Family</option>
+  </select>
+  <select id="vowelSel" style="background:#0a0a12;color:var(--gold);border:none;padding:6px;border-radius:8px;">
+    <option>Aah</option><option>Ooh</option><option>Eeh</option><option>Mmm</option>
+  </select>
+  <select id="bassSel" style="background:#0a0a12;color:var(--gold);border:none;padding:6px;border-radius:8px;display:none;">
+    <option>808 Sub</option><option>Reese</option><option>Acid 303</option><option>Upright Jazz</option><option>Sine Sub</option>
+  </select>
+  <span style="color:#d4af37;font-family:monospace;">A W S E D F T G Y H U J K</span>
+</div>
+<div id="kbd" style="display:flex;justify-content:center;gap:2px;margin-top:24px;user-select:none;"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/instruments/samplers.js') }}"></script>
+<script src="{{ url_for('static', filename='js/instruments/bass-family.js') }}"></script>
+<script>
+(async function(){
+  await OrriphaelEnsureAudio();
+  let inst = new OrriphaelSamplers.DivineChoir('Aah');
+  const activeVoices = new Map();
+  const NOTE = {a:130.81,w:138.59,s:146.83,e:155.56,d:164.81,f:174.61,t:185.00,g:196.00,y:207.65,h:220.00,u:233.08,j:246.94,k:261.63};
+  const sEng=document.getElementById('sEng'),vowelSel=document.getElementById('vowelSel'),bassSel=document.getElementById('bassSel');
+  sEng.onchange = () => {
+    if(sEng.value==='choir'){ inst = new OrriphaelSamplers.DivineChoir(vowelSel.value); vowelSel.style.display=''; bassSel.style.display='none'; }
+    else { inst = new OrriphaelBass.Bass808(); vowelSel.style.display='none'; bassSel.style.display=''; }
+  };
+  vowelSel.onchange = () => inst.setVowel && inst.setVowel(vowelSel.value);
+  bassSel.onchange = () => {
+    const n = bassSel.value;
+    if(n==='808 Sub') inst = new OrriphaelBass.Bass808();
+    else if(n==='Reese') inst = new OrriphaelBass.BassReese();
+    else if(n==='Acid 303') inst = new OrriphaelBass.BassAcid();
+    else if(n==='Upright Jazz') inst = new OrriphaelBass.BassUpright();
+    else if(n==='Sine Sub') inst = new OrriphaelBass.BassSineSub();
+  };
+  const c=document.getElementById('kbd');
+  ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','C'].forEach((n,i)=>{
+    const el=document.createElement('div');const black=n.includes('#');
+    el.style.cssText=`width:${black?36:52}px;height:${black?90:150}px;background:${black?'#111':'#f5f5f5'};color:${black?'#eee':'#000'};border-radius:0 0 6px 6px;border:1px solid #222;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:.75rem;cursor:pointer;${black?'margin:0 -18px;z-index:2;':''}`;
+    el.textContent=n;const freq=130.81*Math.pow(2,i/12);
+    el.onmousedown=async(e)=>{e.preventDefault();if(Orriphael.ctx.state==='suspended')await Orriphael.ctx.resume();activeVoices.set('m'+i,inst.noteOn(freq,0.9));};
+    const up=()=>{const v=activeVoices.get('m'+i);if(v){inst.noteOff(v);activeVoices.delete('m'+i);}};
+    el.onmouseup=up;el.onmouseleave=up;c.appendChild(el);
+  });
+  document.addEventListener('keydown', async(e)=>{if(e.repeat)return;const f=NOTE[e.key.toLowerCase()];if(!f)return;
+    if(Orriphael.ctx.state==='suspended')await Orriphael.ctx.resume();activeVoices.set(e.key,inst.noteOn(f,0.9));});
+  document.addEventListener('keyup',(e)=>{const v=activeVoices.get(e.key);if(!v)return;inst.noteOff(v);activeVoices.delete(e.key);});
+})();
+</script>
+{% endblock %}

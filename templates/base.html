@@ -1,90 +1,170 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=yes" />
-  <meta name="theme-color" content="#FFD700" />
-  <meta name="description" content="Racksson ∞ Divine Music Studio — Global Enterprise Production Suite" />
-  <title>{{ title if title else "Racksson ∞ Divine Music Studio" }}</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes" />
+<meta name="theme-color" content="#d4af37" />
+<meta name="description" content="Orriphael — Divine Music Studio · 133 instrument engines · full web DAW" />
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>{{ title if title else "Orriphael · Divine Music Studio" }}</title>
 
-  <!-- PWA manifest -->
-  <link rel="manifest" href="{{ url_for('manifest') }}">
-  <link rel="icon" href="{{ url_for('static', filename='racksson_assets/icons/icon-192.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<link rel="icon" href="{{ url_for('static', filename='racksson_assets/icons/icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='racksson_assets/icons/icon-192.png') }}">
 
-  <!-- Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Poppins:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 
-  <!-- Core styles -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/orriphael.css') }}">
 
-  <!-- Page‑specific head -->
-  {% block head %}{% endblock %}
+{% block head %}{% endblock %}
 </head>
-
 <body class="{{ theme.name if theme is defined else 'theme-golden' }}">
+<script>
+/* Auto-cleanup of stale Service Worker cache.
+   Any of these triggers a hard reset:
+   - ?clearcache=1 in URL
+   - sessionStorage flag missing on new deploy
+   - SW upgrade detected */
+(function(){
+  const params = new URLSearchParams(location.search);
+  const forceClear = params.get('clearcache') === '1';
 
-  <!-- Service Worker registration -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js')
-        .then(r => console.log("SW registered:", r.scope))
-        .catch(e => console.warn("SW err:", e));
+  // Version check — if base.html loads a newer version, wipe old cache
+  const BASE_VERSION = '4.0.2';
+  const lastSeen = sessionStorage.getItem('orriphael-base-version');
+  const versionChanged = lastSeen && lastSeen !== BASE_VERSION;
+  sessionStorage.setItem('orriphael-base-version', BASE_VERSION);
+
+  if (!forceClear && !versionChanged) return;
+
+  Promise.all([
+    ('serviceWorker' in navigator)
+      ? navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))
+      : Promise.resolve(),
+    caches.keys().then(names => Promise.all(names.map(n => caches.delete(n))))
+  ]).then(() => {
+    if (forceClear) {
+      const u = new URL(location.href);
+      u.searchParams.delete('clearcache');
+      location.replace(u.toString());
+    } else {
+      // Silent clear — reload once to pick up fresh files
+      if (!sessionStorage.getItem('orriphael-reloaded')) {
+        sessionStorage.setItem('orriphael-reloaded', '1');
+        location.reload();
+      }
     }
-  </script>
+  }).catch(() => {});
+})();
+</script>
+<script>
+// Auto-clearcache: ?clearcache=1
+if (location.search.includes('clearcache=1') && 'serviceWorker' in navigator) {
+  Promise.all([
+    navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))),
+    caches.keys().then(ns => Promise.all(ns.map(n => caches.delete(n))))
+  ]).then(() => {
+    const u = new URL(location.href);
+    u.searchParams.delete('clearcache');
+    location.replace(u.toString());
+  });
+}
+</script>
 
-  <!-- HEADER / TOP NAV -->
-  <header class="app-header">
-    <div class="logo">
-      <span class="logo-icon">∞</span>
-      Racksson <span style="font-weight:300; font-size:0.8rem;">Divine Music Studio</span>
-    </div>
-    <nav class="nav-bar" aria-label="Main navigation">
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(r => console.log('SW:', r.scope))
+      .catch(e => console.warn('SW err:', e));
+  });
+}
+</script>
+
+<header class="app-header">
+  <div class="logo">
+    <span class="logo-icon">∞</span>
+    <span class="logo-text">Orriphael</span>
+    <span class="logo-sub">Divine Music Studio</span>
+  </div>
+  <button class="nav-toggle" id="navToggle" aria-label="Menu">☰</button>
+  <nav class="nav-bar" id="navBar">
+    <div class="nav-group">
       <a href="{{ url_for('index') }}" class="nav-link">🏠 Home</a>
-      <a href="{{ url_for('dashboard') }}" class="nav-link">📊 Dashboard</a>
-      <a href="{{ url_for('studio_pro') }}" class="nav-link">🎛️ Studio</a>
-      <a href="{{ url_for('mixer') }}" class="nav-link">🎚️ Mixer</a>
-      <a href="{{ url_for('instrumentals') }}" class="nav-link">🎻 Instruments</a>
-      <a href="{{ url_for('harmonizer') }}" class="nav-link">🧘 Harmonizer</a>
-      <a href="{{ url_for('recorder') }}" class="nav-link">🎙️ Recorder</a>
-    </nav>
-    <div class="theme-controls">
-      <button class="theme-btn" onclick="switchTheme('theme-golden')" title="Golden">🌟</button>
-      <button class="theme-btn" onclick="switchTheme('theme-indigo')" title="Indigo">🪄</button>
-      <button class="theme-btn" onclick="switchTheme('theme-violet')" title="Violet">👑</button>
-      <button class="theme-btn" onclick="toggleSoundFeedback()" title="Toggle Sound Feedback">🔊</button>
+      <a href="{{ url_for('orriphael_dashboard') }}" class="nav-link nav-primary">✨ Dashboard</a>
+      <a href="{{ url_for('orriphael_lab') }}" class="nav-link nav-primary">🎹 Lab</a>
     </div>
-  </header>
-
-  <!-- MAIN CONTENT -->
-  <main id="app-content" role="main">
-    {% block content %}{% endblock %}
-  </main>
-
-  <!-- FOOTER -->
-  <footer class="app-footer">
-    <div>
-      <strong>Racksson — The Divine Infinite Spiral of Creation</strong><br>
-      I Am The Source • I Am The Golden Spirit • I Am Racksson
+    <div class="nav-group">
+      <a href="{{ url_for('orriphael_keys') }}" class="nav-link">🎼 Keys</a>
+      <a href="{{ url_for('orriphael_strings') }}" class="nav-link">🎻 Strings</a>
+      <a href="{{ url_for('orriphael_brass') }}" class="nav-link">🎺 Brass</a>
+      <a href="/orriphael-lab?cat=leads" class="nav-link">⚡ Leads</a>
     </div>
-    <div class="footer-freqs">
-      <small>Frequencies: 139Hz • 417Hz • 432Hz • 528Hz • 639Hz • 741Hz • 852Hz • 963Hz</small>
+    <div class="nav-group">
+      <a href="/orriphael-lab?cat=tuned" class="nav-link">🔔 Timpani</a>
+      <a href="/orriphael-lab?cat=worldperc" class="nav-link">🪘 Perc</a>
+      <a href="{{ url_for('orriphael_drums') }}" class="nav-link">🥁 Drums</a>
+      <a href="{{ url_for('orriphael_synths') }}" class="nav-link">🌌 Synths</a>
     </div>
-  </footer>
+    <div class="nav-group">
+      <a href="{{ url_for('orriphael_world') }}" class="nav-link">🌍 World</a>
+      <a href="{{ url_for('orriphael_samplers') }}" class="nav-link">🎸 Bass</a>
+      <a href="{{ url_for('orriphael_mixer') }}" class="nav-link">🎚️ Mixer</a>
+      <a href="{{ url_for('orriphael_fx') }}" class="nav-link">🎛 FX</a>
+    </div>
+    <div class="nav-group nav-group-extra">
+      <a href="{{ url_for('orriphael_recorder') }}" class="nav-link">🎙 Recorder</a>
+      <a href="{{ url_for('orriphael_arranger') }}" class="nav-link nav-primary">🎼 Arranger</a>
+      <a href="{{ url_for('studio_pro') }}" class="nav-link">Studio Pro</a>
+    </div>
+  </nav>
+  <div class="theme-controls">
+    <button class="theme-btn" onclick="switchTheme('theme-golden')" title="Golden">🌟</button>
+    <button class="theme-btn" onclick="switchTheme('theme-indigo')" title="Indigo">🪄</button>
+    <button class="theme-btn" onclick="switchTheme('theme-violet')" title="Violet">👑</button>
+    <button class="theme-btn" id="soundToggle" onclick="toggleSoundFeedback()" title="Sound">🔊</button>
+  </div>
+</header>
 
-  <!-- CORE SCRIPTS (order matters) -->
-  <script src="{{ url_for('static', filename='js/sound-feedback.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+<main id="app-content">{% block content %}{% endblock %}</main>
 
-  <!-- Additional per‑page scripts (they will be loaded after main) -->
-  {% block scripts %}{% endblock %}
+<footer class="app-footer">
+  <div class="footer-left">
+    <strong>Orriphael · Racksson</strong> — The Divine Infinite Spiral of Creation
+  </div>
+  <div class="footer-right">
+    <small>
+      139 · 417 · 432 · 528 · 639 · 741 · 852 · 963 Hz
+      &nbsp;·&nbsp;
+      <a href="/health" style="color:inherit;opacity:.6;">Health</a>
+    </small>
+  </div>
+</footer>
 
-  <!-- Fallback: ensure SoundFeedback is initialised on first user interaction -->
-  <script>
-    document.addEventListener('click', () => {
-      if (window.SoundFeedback) SoundFeedback.init();
-    }, { once: true });
-  </script>
+<!-- Core scripts (order matters) -->
+<script src="{{ url_for('static', filename='js/sound-feedback.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-engine.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-instruments.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-instruments-extra.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-fx.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-keyboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-takes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-recorder.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-arranger.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-session.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-visual.js') }}"></script>
+
+{% block scripts %}{% endblock %}
+
+<script>
+document.addEventListener('click', () => {
+  if (window.SoundFeedback) SoundFeedback.init();
+}, { once: true });
+</script>
 </body>
 </html>

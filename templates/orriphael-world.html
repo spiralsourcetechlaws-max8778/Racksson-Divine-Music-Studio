@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block head %}<title>Orriphael World + Vocal + Sacred</title>{% endblock %}
+{% block content %}
+<h2 style="color:var(--gold); font-family:'Cinzel Decorative',serif;">🌍 Orriphael World + Vocal + Sacred — 34 Instruments</h2>
+<div class="op-transport" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0;padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;border-radius:14px;">
+  <select id="wInst" style="background:#0a0a12;color:var(--gold);border:none;padding:6px;border-radius:8px;"></select>
+  <input type="range" id="wVol" min="0" max="1" step="0.01" value="0.6" style="width:100px;">
+  <span style="color:#d4af37;font-family:monospace;">A W S E D F T G Y H U J K</span>
+</div>
+<div id="kbd" style="display:flex;justify-content:center;gap:2px;margin-top:24px;user-select:none;"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/instruments/world-vocal-sacred.js') }}"></script>
+<script>
+(async function(){
+  await OrriphaelEnsureAudio();
+  const inst = new OrriphaelWorld.WorldVocalSacredInstrument('Kalimba');
+  const activeVoices = new Map();
+  const NOTE = {a:261.63,w:277.18,s:293.66,e:311.13,d:329.63,f:349.23,t:369.99,g:392.00,y:415.30,h:440.00,u:466.16,j:493.88,k:523.25};
+  const sel = document.getElementById('wInst');
+  OrriphaelWorld.ALL_NAMES.forEach(n => { const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
+  sel.value='Kalimba'; sel.onchange=()=>inst.applyPreset(sel.value);
+  document.getElementById('wVol').oninput = (e) => inst.output.gain.value = parseFloat(e.target.value);
+  const c = document.getElementById('kbd');
+  ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','C'].forEach((n,i)=>{
+    const el = document.createElement('div');
+    const black = n.includes('#');
+    el.style.cssText = `width:${black?36:52}px;height:${black?90:150}px;background:${black?'#111':'#f5f5f5'};color:${black?'#eee':'#000'};border-radius:0 0 6px 6px;border:1px solid #222;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:.75rem;cursor:pointer;${black?'margin:0 -18px;z-index:2;':''}`;
+    el.textContent=n; const freq = 261.63*Math.pow(2,i/12);
+    el.onmousedown = async (e)=>{e.preventDefault(); if(Orriphael.ctx.state==='suspended') await Orriphael.ctx.resume(); activeVoices.set('m'+i, inst.noteOn(freq,0.9));};
+    const up=()=>{const v=activeVoices.get('m'+i); if(v){inst.noteOff(v); activeVoices.delete('m'+i);}};
+    el.onmouseup=up; el.onmouseleave=up; c.appendChild(el);
+  });
+  document.addEventListener('keydown', async (e)=>{if(e.repeat)return; const f=NOTE[e.key.toLowerCase()]; if(!f)return; if(Orriphael.ctx.state==='suspended') await Orriphael.ctx.resume(); activeVoices.set(e.key, inst.noteOn(f,0.9));});
+  document.addEventListener('keyup', (e)=>{const v=activeVoices.get(e.key); if(!v)return; inst.noteOff(v); activeVoices.delete(e.key);});
+})();
+</script>
+{% endblock %}

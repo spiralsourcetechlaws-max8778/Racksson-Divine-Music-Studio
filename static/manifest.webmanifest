@@ -1,15 +1,23 @@
 {
-"name": "Racksson ∞ Music of the Universe",
-"short_name": "Racksson Studio",
-"description": "Divine multi-track studio: chakras, sequencer, mixer, recorder.",
-"start_url": "/",
-"scope": "/",
-"display": "standalone",
-"orientation": "landscape",
-"background_color": "#07020a",
-"theme_color": "#FFD700",
-"icons": [
-{ "src": "/static/racksson_assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose":"any maskable" },
-{ "src": "/static/racksson_assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose":"any maskable" }
-]
+  "name": "Orriphael · Divine Music Studio",
+  "short_name": "Orriphael",
+  "description": "133 instrument engines · full web DAW · chakra-tuned sound",
+  "start_url": "/orriphael-dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a12",
+  "theme_color": "#d4af37",
+  "categories": ["music", "productivity", "entertainment"],
+  "icons": [
+    {"src":"/static/racksson_assets/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/static/racksson_assets/icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/static/racksson_assets/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Instrument Lab","url":"/orriphael-lab","description":"133 engines"},
+    {"name":"Recorder","url":"/orriphael-recorder","description":"Capture takes"},
+    {"name":"Arranger","url":"/orriphael-arranger","description":"Build a song"},
+    {"name":"Mixer","url":"/orriphael","description":"16-channel mixer"}
+  ]
 }
