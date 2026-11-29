@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+Studio-Env/
+studio-env/
+
+# Local data — must NOT ship to Render
+database.db
+database.db-shm
+database.db-wal
+*.bak.*
+logs/
+orriphael.log
+
+# Dev / IDE
+.git/
+.github/
+.gitignore
+.pytest_cache/
+.pytest.ini
+tests/
+docs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node (if any)
+node_modules/
+cdn_modules/

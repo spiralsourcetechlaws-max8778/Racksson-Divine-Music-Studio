@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Diagnostic</title>
+<style>
+.tst-wrap{max-width:960px;margin:0 auto;padding:16px}
+.tst-hero{text-align:center;padding:20px 0}
+.tst-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 8px}
+.tst-hero p{color:#a09a8c;margin:0}
+.tst-summary{margin:20px 0;padding:16px;border-radius:14px;font-weight:700;
+  font-size:1.05rem;text-align:center;border:1px solid #2a2a3a;background:#14141e}
+.tst-summary.ok{background:rgba(61,220,132,0.12);border-color:#3ddc84;color:#3ddc84}
+.tst-summary.fail{background:rgba(255,90,90,0.12);border-color:#ff5a5a;color:#ff5a5a}
+.tst-check{padding:10px 14px;margin:4px 0;border-radius:10px;
+  display:flex;align-items:center;gap:10px;font-size:.85rem;
+  border:1px solid #2a2a3a;background:#0f0f1a}
+.tst-check.ok{background:rgba(61,220,132,0.08);border-color:rgba(61,220,132,0.4)}
+.tst-check.fail{background:rgba(255,90,90,0.08);border-color:rgba(255,90,90,0.4)}
+.tst-check .badge{font-size:1.2rem}
+.tst-check .name{font-weight:600;flex:1;color:#e6e1d5}
+.tst-check .err{color:#ffaaaa;font-family:'JetBrains Mono',monospace;
+  font-size:.75rem;display:block;margin-top:2px}
+.tst-group{margin:20px 0}
+.tst-group h3{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:1rem;margin:0 0 8px;border-bottom:1px solid #2a2a3a;padding-bottom:6px}
+.tst-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}
+.tst-actions a{padding:10px 20px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;text-decoration:none;font-weight:600;font-size:.85rem}
+.tst-actions a:hover{border-color:var(--gold);color:var(--gold)}
+.tst-actions a.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.tst-pre{background:#050509;padding:14px;border-radius:10px;color:#e6e1d5;
+  font-family:'JetBrains Mono',monospace;font-size:.75rem;overflow:auto;
+  border:1px solid #2a2a3a;max-height:300px}
+.tst-note{color:#8a8478;font-size:.8rem;text-align:center;margin-top:10px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tst-wrap">
+  <div class="tst-hero">
+    <h1>🩺 Orriphael Diagnostic</h1>
+    <p>Client-side verification of every module, instrument, and audio pipeline</p>
+  </div>
+
+  <div id="tstSummary" class="tst-summary">Running checks…</div>
+
+  <div class="tst-actions">
+    <a href="/diagnostics" class="gold">🖥️ Server Diagnostics</a>
+    <a href="/health" target="_blank">💚 /health</a>
+    <a href="/orriphael-lab" class="gold">🎹 Instrument Lab</a>
+    <a href="javascript:location.reload()">🔄 Re-run</a>
+  </div>
+
+  <div id="tstResults"></div>
+
+  <div class="tst-group">
+    <h3>📋 Raw Report</h3>
+    <pre class="tst-pre" id="tstDump">waiting…</pre>
+  </div>
+
+  <div class="tst-note">
+    If any check fails, screenshot this page and reload with <code>?clearcache=1</code>.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ============================================================
+   Client-side diagnostic — runs on /test
+   ============================================================ */
+(function(){
+'use strict';
+const results = [];
+
+function say(group, name, ok, err){
+  results.push({group, name, ok, err});
+}
+
+function renderGroup(title, group){
+  const wrap = document.createElement('div');
+  wrap.className = 'tst-group';
+  wrap.innerHTML = `<h3>${title}</h3>`;
+  group.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'tst-check ' + (r.ok ? 'ok' : 'fail');
+    div.innerHTML = `
+      <span class="badge">${r.ok ? '✅' : '❌'}</span>
+      <div style="flex:1;">
+        <div class="name">${r.name}</div>
+        ${r.err ? `<span class="err">${r.err}</span>` : ''}
+      </div>`;
+    wrap.appendChild(div);
+  });
+  document.getElementById('tstResults').appendChild(wrap);
+}
+
+function testScripts(){
+  const tests = [
+    ['sound-feedback.js',         () => !!window.SoundFeedback],
+    ['main.js',                   () => typeof window.switchTheme === 'function'],
+    ['orriphael-engine.js',       () => !!window.Orriphael],
+    ['orriphael-instruments.js',  () => !!window.OrriphaelInstruments],
+    ['instruments-extra.js',      () => !!(window.OrriphaelInstruments && window.OrriphaelInstruments.LEADS)],
+    ['orriphael-fx.js',           () => !!window.OrriphaelFX],
+    ['orriphael-keyboard.js',     () => !!window.OrriphaelKeyboard],
+    ['orriphael-takes.js',        () => !!window.TakeStore],
+    ['orriphael-recorder.js',     () => !!window.OrriphaelRecord],
+    ['orriphael-arranger.js',     () => !!window.OrriphaelArranger],
+    ['orriphael-session.js',      () => !!window.OrriphaelSession],
+    ['orriphael-visual.js',       () => !!window.OrriphaelVisual]
+  ];
+  const out = [];
+  tests.forEach(([name, fn]) => {
+    let ok = false, err = null;
+    try { ok = !!fn(); } catch(e){ err = e.message; }
+    out.push({name, ok, err: ok ? null : (err || 'not loaded')});
+  });
+  return out;
+}
+
+function testRegistry(){
+  const I = window.OrriphaelInstruments || {};
+  const groups = [
+    ['Keys (10)',           I.KEYS,          10],
+    ['Strings (14)',        I.STRINGS,       14],
+    ['Brass + Winds (20)',  I.BRASS,         20],
+    ['Leads (4)',           I.LEADS,         4],
+    ['Tuned Perc (7)',      I.TUNED_PERC,    7],
+    ['World Perc (8)',      I.WORLD_PERC,    8],
+    ['Pads (4)',            I.PADS,          4],
+    ['World + Sacred (34)', I.WORLD,         34],
+    ['Synths (11)',         I.SYNTHS,        11],
+    ['Bass (5)',            I.BASS,          5]
+  ];
+  const out = [];
+  let total = 0;
+  groups.forEach(([name, arr, expected]) => {
+    const n = arr ? arr.length : 0;
+    total += n;
+    out.push({
+      name: `${name} — got ${n}`,
+      ok: n === expected,
+      err: n === expected ? null : `expected ${expected}`
+    });
+  });
+  out.push({
+    name: `Total instruments — ${total}`,
+    ok: total >= 117,
+    err: total >= 117 ? null : 'expected ≥117'
+  });
+  return out;
+}
+
+async function testAudioPipeline(){
+  const out = [];
+  try {
+    if (window.OrriphaelEnsureAudio){
+      await Promise.race([
+        window.OrriphaelEnsureAudio(),
+        new Promise(r => setTimeout(r, 2500))
+      ]);
+    } else {
+      await window.Orriphael.init();
+    }
+    out.push({name: 'AudioContext created', ok: !!window.Orriphael.ctx});
+    out.push({
+      name: 'AudioContext state: ' + (window.Orriphael.ctx ? window.Orriphael.ctx.state : 'missing'),
+      ok: !!window.Orriphael.ctx
+    });
+
+    // Try creating an instrument and playing a note
+    if (window.OrriphaelInstruments){
+      const inst = window.OrriphaelInstruments.create('keys', 'Grand Piano');
+      out.push({name: 'Create Grand Piano', ok: !!inst});
+
+      if (inst){
+        const voice = inst.noteOn(261.63, 0.5);
+        out.push({name: 'Trigger C4 note', ok: !!voice});
+        setTimeout(() => {
+          try { inst.noteOff(voice); } catch(e){}
+        }, 400);
+      }
+    }
+  } catch(e){
+    out.push({name: 'Audio pipeline', ok: false, err: e.message});
+  }
+  return out;
+}
+
+async function testApiEndpoints(){
+  const out = [];
+  const endpoints = [
+    ['/api/stats',      'GET'],
+    ['/api/chakras',    'GET'],
+    ['/api/recordings', 'GET'],
+    ['/api/projects',   'GET'],
+    ['/api/samples',    'GET'],
+    ['/api/sessions',   'GET'],
+    ['/health',         'GET']
+  ];
+  for (const [url, method] of endpoints){
+    try {
+      const r = await fetch(url, { method });
+      out.push({
+        name: `${method} ${url}`,
+        ok: r.ok,
+        err: r.ok ? null : `HTTP ${r.status}`
+      });
+    } catch(e){
+      out.push({name: `${method} ${url}`, ok: false, err: e.message});
+    }
+  }
+  return out;
+}
+
+async function runAll(){
+  // Run in parallel where possible
+  const scripts    = testScripts();
+  const registry   = testRegistry();
+  const pipeline   = await testAudioPipeline();
+  const endpoints  = await testApiEndpoints();
+
+  // Group rendering
+  renderGroup('📜 Scripts Loaded', scripts);
+  renderGroup('🎹 Instrument Registry', registry);
+  renderGroup('🔊 Audio Pipeline', pipeline);
+  renderGroup('🌐 API Endpoints', endpoints);
+
+  // Summary
+  const all = [...scripts, ...registry, ...pipeline, ...endpoints];
+  const passes = all.filter(r => r.ok).length;
+  const fails = all.length - passes;
+
+  const sum = document.getElementById('tstSummary');
+  if (fails === 0){
+    sum.className = 'tst-summary ok';
+    sum.textContent = `✅ ALL ${passes} CHECKS PASSED`;
+  } else {
+    sum.className = 'tst-summary fail';
+    sum.textContent = `❌ ${fails} FAILED / ${passes} PASSED`;
+  }
+
+  document.getElementById('tstDump').textContent = JSON.stringify({
+    passes, fails,
+    failed: all.filter(r => !r.ok).map(r => ({name: r.name, err: r.err}))
+  }, null, 2);
+}
+
+// Boot
+if (document.readyState === 'loading')
+  document.addEventListener('DOMContentLoaded', runAll);
+else runAll();
+
+})();
+</script>
+{% endblock %}

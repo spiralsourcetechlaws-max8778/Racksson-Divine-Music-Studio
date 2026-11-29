@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Server Diagnostics</title>
+<style>
+.dg-wrap{max-width:1100px;margin:0 auto;padding:16px}
+.dg-hero{text-align:center;padding:20px 0}
+.dg-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 8px}
+.dg-hero p{color:#a09a8c;margin:0}
+.dg-banner{padding:16px;border-radius:14px;margin:16px 0;
+  border:1px solid #2a2a3a;background:#14141e}
+.dg-banner.ok{background:rgba(61,220,132,0.12);border-color:#3ddc84}
+.dg-banner.fail{background:rgba(255,90,90,0.12);border-color:#ff5a5a}
+.dg-banner strong{font-size:1rem}
+.dg-banner.ok strong{color:#3ddc84}
+.dg-banner.fail strong{color:#ff5a5a}
+.dg-banner ul{margin:8px 0 0 20px;padding:0}
+.dg-banner li{color:#ffaaaa;font-family:'JetBrains Mono',monospace;
+  font-size:.8rem;line-height:1.6}
+.dg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:10px;margin:20px 0}
+.dg-card{background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:14px;text-align:center}
+.dg-card .num{font-size:1.6rem;color:var(--gold);
+  font-family:'JetBrains Mono',monospace;font-weight:700}
+.dg-card .lbl{font-size:.7rem;color:#8a8478;text-transform:uppercase;
+  letter-spacing:1px;margin-top:4px}
+.dg-section{margin:28px 0}
+.dg-section h2{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:1.1rem;margin:0 0 12px;border-bottom:1px solid #2a2a3a;padding-bottom:8px}
+.dg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px}
+.dg-row{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:8px;
+  padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:.8rem;
+  display:flex;align-items:center;gap:8px}
+.dg-row.ok{border-color:rgba(61,220,132,0.4)}
+.dg-row.fail{border-color:#ff5a5a}
+.dg-row .badge{font-size:1rem}
+.dg-row .name{color:#e6e1d5;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-row .sz{color:#666;font-size:.7rem}
+.dg-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}
+.dg-actions a{padding:10px 20px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;text-decoration:none;
+  font-weight:600;font-size:.85rem}
+.dg-actions a:hover{border-color:var(--gold);color:var(--gold)}
+.dg-actions a.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.dg-note{color:#8a8478;font-size:.8rem;text-align:center;margin-top:20px}
+.dg-code{background:#050509;padding:14px;border-radius:10px;color:#e6e1d5;
+  font-family:'JetBrains Mono',monospace;font-size:.75rem;overflow:auto;
+  border:1px solid #2a2a3a;max-height:400px;white-space:pre-wrap}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dg-wrap">
+  <div class="dg-hero">
+    <h1>🖥️ Server Diagnostics</h1>
+    <p>Backend health report — routes, templates, static assets</p>
+  </div>
+
+  {% if report.healthy %}
+  <div class="dg-banner ok">
+    <strong>✅ All Systems Healthy</strong>
+    <p style="color:#a09a8c;margin:6px 0 0;font-size:.85rem;">
+      Every route, template, and static file is present and registered.
+    </p>
+  </div>
+  {% else %}
+  <div class="dg-banner fail">
+    <strong>⚠ {{ report.errors|length }} issue(s) detected</strong>
+    <ul>
+      {% for e in report.errors %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="dg-actions">
+    <a href="/test" class="gold">🧪 Client Test</a>
+    <a href="/diagnostics?json=1" target="_blank">📋 View as JSON</a>
+    <a href="javascript:location.reload()">🔄 Re-run</a>
+    <a href="/orriphael-dashboard">✨ Dashboard</a>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="dg-cards">
+    {% for check in report.checks %}
+    <div class="dg-card">
+      <div class="num" style="color:{% if check.ok == check.total %}#3ddc84{% else %}#ffd166{% endif %};">
+        {{ check.ok }}/{{ check.total }}
+      </div>
+      <div class="lbl">{{ check.name }}</div>
+    </div>
+    {% endfor %}
+    <div class="dg-card">
+      <div class="num" style="color:{% if report.healthy %}#3ddc84{% else %}#ff5a5a{% endif %};">
+        {% if report.healthy %}OK{% else %}FAIL{% endif %}
+      </div>
+      <div class="lbl">Overall</div>
+    </div>
+  </div>
+
+  <!-- Routes -->
+  <div class="dg-section">
+    <h2>📍 Routes ({{ report.routes|length }})</h2>
+    <div class="dg-grid">
+      {% for r in report.routes %}
+      <div class="dg-row {% if r.status == 'ok' %}ok{% else %}fail{% endif %}">
+        <span class="badge">{% if r.status == 'ok' %}✅{% else %}❌{% endif %}</span>
+        <span class="name">{{ r.path }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Templates -->
+  <div class="dg-section">
+    <h2>📄 Templates ({{ report.templates|length }})</h2>
+    <div class="dg-grid">
+      {% for t in report.templates %}
+      <div class="dg-row {% if t.status == 'ok' %}ok{% else %}fail{% endif %}">
+        <span class="badge">{% if t.status == 'ok' %}✅{% else %}❌{% endif %}</span>
+        <span class="name">{{ t.name }}</span>
+        {% if t.bytes %}<span class="sz">{{ t.bytes }} B</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Static assets -->
+  <div class="dg-section">
+    <h2>📦 Static Assets ({{ report.static|length }})</h2>
+    <div class="dg-grid">
+      {% for s in report.static %}
+      <div class="dg-row {% if s.status == 'ok' %}ok{% else %}fail{% endif %}">
+        <span class="badge">{% if s.status == 'ok' %}✅{% else %}❌{% endif %}</span>
+        <span class="name">{{ s.file }}</span>
+        {% if s.bytes %}<span class="sz">{{ s.bytes }} B</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Raw JSON -->
+  <div class="dg-section">
+    <h2>📋 Raw Report (JSON)</h2>
+    <div class="dg-code">{{ report | tojson(indent=2) }}</div>
+  </div>
+
+  <div class="dg-note">
+    Backend version: {{ report.version|default('4.3.0') }}
+    · Reported {{ report.errors|length }} issue(s)
+  </div>
+</div>
+{% endblock %}

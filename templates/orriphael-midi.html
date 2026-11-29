@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · MIDI Controller</title>
+<style>
+.mi-wrap{max-width:1100px;margin:0 auto;padding:16px}
+.mi-hero{text-align:center;padding:16px 0}
+.mi-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.mi-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.mi-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.mi-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;
+  padding:16px;margin-bottom:14px}
+.mi-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.mi-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.mi-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px}
+.mi-btn:hover{border-color:var(--gold);color:var(--gold)}
+.mi-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.mi-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.mi-btn.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.mi-btn:disabled{opacity:.4;cursor:not-allowed}
+.mi-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:8px 12px;font-size:.85rem;min-width:180px}
+.mi-input{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:8px 12px;font-size:.85rem;width:80px}
+.mi-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.85rem;margin-top:12px;min-height:22px}
+.mi-monitor{background:#050510;border-radius:12px;padding:12px;
+  border:1px solid #2a2a3a;font-family:'JetBrains Mono',monospace;
+  font-size:.72rem;color:#8a8478;max-height:160px;overflow-y:auto}
+.mi-monitor .msg{padding:2px 0;color:#c8c1b2}
+.mi-monitor .msg.on{color:#3ddc84}
+.mi-monitor .msg.off{color:#ff5a5a}
+.mi-monitor .msg.cc{color:#7b8fff}
+.mi-monitor .msg.bend{color:#c084fc}
+.mi-cc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.mi-cc-item{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:10px;
+  padding:10px 12px;font-size:.8rem;display:flex;justify-content:space-between;align-items:center}
+.mi-cc-item .cc{color:var(--gold);font-weight:700;font-family:monospace}
+.mi-cc-item .target{color:#8a8478;font-size:.7rem;flex:1;margin-left:8px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-cc-item button{padding:2px 8px;border-radius:8px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#ff5a5a;cursor:pointer;font-size:.65rem}
+.mi-stat{background:#0a0a12;border:1px solid #2a2a3a;border-radius:10px;
+  padding:10px;text-align:center}
+.mi-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:1.2rem}
+.mi-stat .lbl{color:#666;font-size:.65rem;text-transform:uppercase;margin-top:2px}
+.mi-stat-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.mi-learn{background:rgba(255,90,90,0.15);border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:8px 12px;border-radius:10px;font-family:monospace;font-size:.8rem;
+  text-align:center;animation:opPulse 1.2s infinite}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mi-wrap">
+  <div class="mi-hero">
+    <h1>🎹 MIDI Controller</h1>
+    <p>Web MIDI · CC mapping · MIDI Learn · SMF export</p>
+  </div>
+
+  <div id="miError" class="mi-error" style="display:none;"></div>
+
+  <div class="mi-panel">
+    <h3>🔌 Device Connection</h3>
+    <div class="mi-row">
+      <button class="mi-btn gold" id="miInit">🔌 Enable MIDI</button>
+      <select class="mi-select" id="miInputSelect">
+        <option value="">— no device —</option>
+      </select>
+      <span class="mi-status" id="miDeviceStatus" style="flex:1;margin-top:0;text-align:left;">
+        Web MIDI not initialised
+      </span>
+    </div>
+
+    <div class="mi-stat-row" style="margin-top:12px;">
+      <div class="mi-stat"><div class="num" id="miInputCount">0</div><div class="lbl">Inputs</div></div>
+      <div class="mi-stat"><div class="num" id="miOutputCount">0</div><div class="lbl">Outputs</div></div>
+      <div class="mi-stat"><div class="num" id="miNoteCount">0</div><div class="lbl">Active Notes</div></div>
+      <div class="mi-stat"><div class="num" id="miMsgCount">0</div><div class="lbl">Messages</div></div>
+    </div>
+  </div>
+
+  <div class="mi-panel">
+    <h3>🎹 Instrument Target</h3>
+    <div class="mi-row">
+      <label style="color:#aaa;font-size:.85rem;">Instrument</label>
+      <select class="mi-select" id="miInstrument">
+        <option value="keys:Grand Piano">Grand Piano</option>
+        <option value="keys:Rhodes EP">Rhodes EP</option>
+        <option value="synth:Orriphael Prime">Orriphael Prime</option>
+        <option value="synth:Seraph FM">Seraph FM</option>
+        <option value="synth:Solaris Bass">Solaris Bass</option>
+        <option value="strings:Violin">Violin</option>
+        <option value="strings:Cello">Cello</option>
+        <option value="brass:Trumpet">Trumpet</option>
+        <option value="world:Kalimba">Kalimba</option>
+        <option value="pads:Warm Pad">Warm Pad</option>
+        <option value="leads:Supersaw Lead">Supersaw Lead</option>
+        <option value="tuned:Timpani">Timpani</option>
+        <option value="bass:808 Sub">808 Sub</option>
+      </select>
+      <label style="color:#aaa;font-size:.85rem;">Velocity</label>
+      <select class="mi-select" id="miVelocity" style="min-width:120px;">
+        <option value="linear">Linear</option>
+        <option value="soft">Soft</option>
+        <option value="hard">Hard</option>
+      </select>
+      <label style="color:#aaa;font-size:.85rem;">Transpose</label>
+      <input type="number" class="mi-input" id="miTranspose" value="0" min="-24" max="24">
+      <label style="color:#aaa;font-size:.85rem;">Octave</label>
+      <input type="number" class="mi-input" id="miOctave" value="0" min="-3" max="3">
+    </div>
+    <div class="mi-row">
+      <button class="mi-btn" id="miAllOff">🚫 All Notes Off</button>
+      <button class="mi-btn" id="miExportSMF">💾 Export SMF</button>
+      <button class="mi-btn" id="miClearMonitor">🗑 Clear Monitor</button>
+    </div>
+  </div>
+
+  <div class="mi-panel">
+    <h3>🎛 CC Mapping & MIDI Learn</h3>
+    <div class="mi-row">
+      <button class="mi-btn gold" id="miLearnVolume">🎚 Learn Master Volume</button>
+      <button class="mi-btn" id="miLearnCutoff">🎚 Learn Filter Cutoff</button>
+      <button class="mi-btn" id="miLearnReverb">🎚 Learn Reverb Wet</button>
+      <button class="mi-btn" id="miLearnPan">🎚 Learn Master Pan</button>
+    </div>
+    <div id="miLearnActive" class="mi-learn" style="display:none;margin-top:10px;">
+      🎯 Waiting for CC message — move any knob on your controller
+    </div>
+    <div class="mi-cc-list" id="miCCList" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="mi-panel">
+    <h3>📥 Live MIDI Monitor</h3>
+    <div class="mi-monitor" id="miMonitor"></div>
+  </div>
+
+  <div class="mi-status" id="miStatus">Ready · connect a MIDI device to begin</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-midi.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+let engine = null;
+let currentInstrument = null;
+let msgCount = 0;
+let activeNotes = new Set();
+
+function showError(msg){
+  $('miError').style.display = 'block';
+  $('miError').textContent = '⚠ ' + msg;
+  console.error('[MIDI]', msg);
+}
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelMIDI) throw new Error('MIDI module not loaded');
+    if (!window.OrriphaelInstruments) throw new Error('Instruments not loaded');
+
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+
+    wireUI();
+    updateInstrument();
+    renderCCList();
+
+    $('miStatus').textContent = 'Ready · click 🔌 Enable MIDI to connect';
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function wireUI(){
+  $('miInit').onclick = async () => {
+    try {
+      const devices = await OrriphaelMIDI.init();
+      $('miInputCount').textContent = devices.inputs.length;
+      $('miOutputCount').textContent = devices.outputs.length;
+      $('miDeviceStatus').textContent = devices.inputs.length
+        ? `✅ Connected: ${devices.inputs[0].name}`
+        : 'No MIDI inputs found — connect a controller';
+
+      // Populate input list
+      const sel = $('miInputSelect');
+      sel.innerHTML = '<option value="">— no device —</option>';
+      devices.inputs.forEach(d => {
+        const o = document.createElement('option');
+        o.value = d.id;
+        o.textContent = d.name || d.id;
+        sel.appendChild(o);
+      });
+      if (devices.inputs.length){
+        sel.value = devices.inputs[0].id;
+        OrriphaelMIDI.connectInput(devices.inputs[0].id);
+        setupMidiCallbacks();
+      }
+    } catch(e){
+      showError('MIDI init failed: ' + e.message);
+    }
+  };
+
+  $('miInputSelect').onchange = (e) => {
+    if (e.target.value){
+      OrriphaelMIDI.connectInput(e.target.value);
+      $('miDeviceStatus').textContent = '✅ Connected';
+    }
+  };
+
+  $('miInstrument').onchange = updateInstrument;
+  $('miVelocity').onchange = (e) => OrriphaelMIDI.setVelocityCurve(e.target.value);
+  $('miTranspose').oninput = (e) => OrriphaelMIDI.setTranspose(parseInt(e.target.value) || 0);
+  $('miOctave').oninput = (e) => OrriphaelMIDI.setOctave(parseInt(e.target.value) || 0);
+
+  $('miAllOff').onclick = () => {
+    OrriphaelMIDI.allNotesOff();
+    activeNotes.clear();
+    $('miNoteCount').textContent = '0';
+  };
+
+  $('miExportSMF').onclick = () => {
+    // Build a simple test melody as SMF
+    const notes = [
+      { midi: 60, startSec: 0,    durationSec: 0.5, velocity: 0.8 },
+      { midi: 64, startSec: 0.5,  durationSec: 0.5, velocity: 0.8 },
+      { midi: 67, startSec: 1.0,  durationSec: 0.5, velocity: 0.8 },
+      { midi: 72, startSec: 1.5,  durationSec: 1.0, velocity: 0.9 },
+    ];
+    OrriphaelMIDI.exportSMF(notes, 120, 'orriphael_test.mid');
+    $('miStatus').textContent = '✅ SMF exported — check your Downloads folder';
+  };
+
+  $('miClearMonitor').onclick = () => {
+    $('miMonitor').innerHTML = '';
+    msgCount = 0;
+    $('miMsgCount').textContent = '0';
+  };
+
+  // MIDI Learn buttons
+  $('miLearnVolume').onclick = () => startLearn('volume');
+  $('miLearnCutoff').onclick = () => startLearn('cutoff');
+  $('miLearnReverb').onclick = () => startLearn('reverb');
+  $('miLearnPan').onclick = () => startLearn('pan');
+}
+
+function setupMidiCallbacks(){
+  OrriphaelMIDI.onNote = (midiNote, freq, vel, type) => {
+    msgCount++;
+    $('miMsgCount').textContent = msgCount;
+
+    if (type === 'on'){
+      activeNotes.add(midiNote);
+      $('miNoteCount').textContent = activeNotes.size;
+      logMessage(`noteOn  n=${midiNote} f=${freq.toFixed(1)}Hz v=${(vel*127).toFixed(0)}`, 'on');
+    } else {
+      activeNotes.delete(midiNote);
+      $('miNoteCount').textContent = activeNotes.size;
+      logMessage(`noteOff n=${midiNote}`, 'off');
+    }
+  };
+
+  OrriphaelMIDI.onCC = (cc, value) => {
+    msgCount++;
+    $('miMsgCount').textContent = msgCount;
+    logMessage(`CC ${cc} = ${value}`, 'cc');
+  };
+
+  OrriphaelMIDI.onPitchBend = (val) => {
+    logMessage(`pitchBend ${val.toFixed(3)}`, 'bend');
+  };
+}
+
+function logMessage(msg, type){
+  const el = document.createElement('div');
+  el.className = 'msg ' + (type || '');
+  const ts = new Date().toLocaleTimeString();
+  el.textContent = `[${ts}] ${msg}`;
+  const mon = $('miMonitor');
+  mon.appendChild(el);
+  mon.scrollTop = mon.scrollHeight;
+  while (mon.children.length > 200) mon.removeChild(mon.firstChild);
+}
+
+function updateInstrument(){
+  const sel = $('miInstrument').value;
+  if (!sel) return;
+  const [category, name] = sel.split(':');
+  try {
+    if (currentInstrument && currentInstrument.dispose) currentInstrument.dispose();
+    currentInstrument = OrriphaelInstruments.create(category, name);
+    if (currentInstrument){
+      OrriphaelMIDI.setInstrument(currentInstrument);
+      $('miStatus').textContent = `Instrument: ${name}`;
+    }
+  } catch(e){
+    showError('Instrument load failed: ' + e.message);
+  }
+}
+
+function startLearn(target){
+  $('miLearnActive').style.display = 'block';
+  OrriphaelMIDI.learnCC((cc) => {
+    $('miLearnActive').style.display = 'none';
+
+    let targetParam = null;
+    let min = 0, max = 1;
+    if (target === 'volume'){
+      targetParam = engine.master ? engine.master.gain : null;
+      min = 0; max = 1.2;
+    } else if (target === 'pan'){
+      // Find a track with pan
+      const firstTrack = Array.from(engine.tracks.values())[0];
+      if (firstTrack) targetParam = firstTrack.nodes.pan.pan;
+      min = -1; max = 1;
+    }
+    // For cutoff and reverb, we'd need to bind to a filter — skip for now
+    OrriphaelMIDI.mapCC(cc, targetParam, min, max);
+    renderCCList();
+    $('miStatus').textContent = `✅ Learned CC ${cc} → ${target}`;
+  });
+}
+
+function renderCCList(){
+  const list = $('miCCList');
+  const mappings = OrriphaelMIDI.getMappings();
+  list.innerHTML = '';
+  if (!mappings.length){
+    list.innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No CC mappings yet. Click Learn buttons above.</div>';
+    return;
+  }
+  mappings.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'mi-cc-item';
+    el.innerHTML = `
+      <span class="cc">CC ${m.cc}</span>
+      <span class="target">${m.hasTarget ? '✓ mapped' : '(unbound)'}</span>
+      <button data-cc="${m.cc}">✕</button>
+    `;
+    el.querySelector('button').onclick = () => {
+      OrriphaelMIDI.unmapCC(m.cc);
+      renderCCList();
+    };
+    list.appendChild(el);
+  });
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

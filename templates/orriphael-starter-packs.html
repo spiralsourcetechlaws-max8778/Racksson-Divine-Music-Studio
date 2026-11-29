@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Starter Packs</title>
+<style>
+.sp-wrap{max-width:1100px;margin:0 auto;padding:16px}
+.sp-hero{text-align:center;padding:20px 0}
+.sp-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  margin:0 0 8px;font-size:clamp(1.5rem,4vw,2.2rem)}
+.sp-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
+  gap:16px;margin:24px 0}
+.sp-card{background:linear-gradient(160deg,#14141e,#0a0a12);
+  border:2px solid #2a2a3a;border-radius:20px;padding:20px;
+  transition:.2s;position:relative;overflow:hidden}
+.sp-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  background:var(--pack-color,#d4af37)}
+.sp-card:hover{border-color:var(--pack-color,#d4af37);transform:translateY(-3px);
+  box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.sp-card .emoji{font-size:2.6rem;margin-bottom:8px;display:block}
+.sp-card h3{margin:0 0 6px;color:var(--pack-color,#d4af37);
+  font-family:'Cinzel Decorative',serif;font-size:1.1rem}
+.sp-card .desc{color:#a09a8c;font-size:.82rem;line-height:1.5;
+  margin:0 0 12px;min-height:60px}
+.sp-card .meta{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0;
+  padding:8px 0;border-top:1px solid #2a2a3a;
+  border-bottom:1px solid #2a2a3a;font-size:.72rem;font-family:monospace;color:#8a8478}
+.sp-card .meta span{color:#c8c1b2}
+.sp-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sp-btn{padding:8px 14px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  font-size:.75rem;text-decoration:none;display:inline-flex;align-items:center;
+  gap:6px;transition:.15s;min-height:36px}
+.sp-btn:hover{border-color:var(--pack-color,#d4af37);
+  color:var(--pack-color,#d4af37)}
+.sp-btn.gold{background:linear-gradient(135deg,var(--pack-color,#d4af37),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.sp-btn.gold:hover{filter:brightness(1.1);color:#0a0a0a}
+.sp-stats{color:#8a8478;font-size:.7rem;font-family:monospace;margin-top:8px;
+  text-align:center}
+.sp-toolbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:20px 0}
+.sp-toolbar a{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;text-decoration:none;font-weight:600;
+  font-size:.82rem}
+.sp-toolbar a:hover{border-color:var(--gold);color:var(--gold)}
+.sp-toolbar a.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.sp-note{color:#8a8478;font-size:.8rem;text-align:center;margin-top:20px;
+  line-height:1.7;font-style:italic}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sp-wrap">
+  <div class="sp-hero">
+    <h1>🌸 Starter Packs</h1>
+    <p>Ready-made compositions · load into Studio Pro · play from the browser</p>
+  </div>
+
+  <div class="sp-toolbar">
+    <a href="/api/starter-packs/all/zip" class="gold">📦 Download All as ZIP</a>
+    <a href="/orriphael-downloads">💾 Downloads Center</a>
+    <a href="/studio_pro">🎛 Open Studio Pro</a>
+    <a href="/orriphael-mixer">🎚 Open Mixer</a>
+  </div>
+
+  <div class="sp-grid">
+    {% for pack in packs %}
+    <div class="sp-card" style="--pack-color:{{ pack.color }};">
+      <span class="emoji">{{ pack.emoji }}</span>
+      <h3>{{ pack.name }}</h3>
+      <p class="desc">{{ pack.description }}</p>
+      <div class="meta">
+        <span>🎼 {{ pack.bpm }} BPM</span>
+        <span>⏱️ {{ (pack.duration_seconds // 60) }}:{{ '%02d' % (pack.duration_seconds % 60) }}</span>
+        <span>🏷️ {{ pack.category }}</span>
+        {% if pack.downloads or pack.loads %}
+        <span>⬇ {{ pack.downloads|default(0) }} · ▶ {{ pack.loads|default(0) }}</span>
+        {% endif %}
+      </div>
+      <div class="actions">
+        {% if pack.slug == 'divine-spiral' %}
+        <a href="/orriphael-divine-spiral" class="sp-btn gold">▶ Play</a>
+        {% elif pack.slug == 'eternal-spiral-love-song' %}
+        <a href="/orriphael-love-song" class="sp-btn gold">▶ Play</a>
+        {% endif %}
+        <a href="/api/starter-packs/{{ pack.slug }}/download" class="sp-btn">⬇ Download</a>
+        <button class="sp-btn" data-slug="{{ pack.slug }}">🎛 Load in Studio</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="sp-note">
+    Each pack downloads as a JSON preset — import it via <strong>Studio Pro → 📂 LOAD</strong>.<br>
+    Or click <strong>Load in Studio</strong> to auto-import into the current session.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+
+// Load in Studio Pro with one click
+document.querySelectorAll('[data-slug]').forEach(btn => {
+  btn.onclick = async () => {
+    const slug = btn.dataset.slug;
+    btn.disabled = true;
+    btn.textContent = '⏳ Loading…';
+    try {
+      // Fetch the pack data
+      const r = await fetch('/api/starter-packs/' + slug + '/data');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+
+      // Store in sessionStorage for Studio Pro to pick up
+      sessionStorage.setItem('orriphael-pending-preset', JSON.stringify(data));
+
+      // Mark it as loaded
+      fetch('/api/starter-packs/' + slug + '/load', { method: 'POST' }).catch(()=>{});
+
+      // Redirect
+      location.href = '/studio_pro?load=' + encodeURIComponent(slug);
+    } catch(e){
+      btn.disabled = false;
+      btn.textContent = '🎛 Load in Studio';
+      alert('Load failed: ' + e.message);
+    }
+  };
+});
+})();
+</script>
+{% endblock %}

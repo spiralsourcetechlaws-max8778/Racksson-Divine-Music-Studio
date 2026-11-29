@@ -1,0 +1,1115 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Eternal Spiral of Us — Divine Love Song</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<style>
+.ls-wrap{max-width:1100px;margin:0 auto;padding:16px}
+.ls-hero{text-align:center;padding:14px 0 20px}
+.ls-hero h1{font-family:'Cinzel Decorative',serif;
+  background:linear-gradient(90deg,#ff4d94,#c084fc,#ff4d94);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;font-size:clamp(1.5rem,4vw,2.2rem);margin:0 0 4px;
+  text-shadow:0 0 40px rgba(255,77,148,.4)}
+.ls-hero h2{color:#ff99cc;margin:4px 0;font-weight:300;font-size:1rem;letter-spacing:2px;text-transform:uppercase;font-family:'Poppins',sans-serif}
+.ls-hero p{color:#d8a8e8;margin:0;font-style:italic;font-size:.85rem}
+.ls-canvas-wrap{position:relative;width:100%;height:280px;margin:16px 0;
+  border-radius:24px;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,#1a0624 0%,#0a0412 70%);
+  border:1px solid rgba(255,77,148,.3);
+  box-shadow:0 0 60px rgba(255,77,148,.2) inset}
+#lsCanvas{width:100%;height:100%;display:block}
+.ls-panel{background:rgba(30,10,45,.55);border:1px solid rgba(255,77,148,.3);
+  border-radius:20px;padding:16px;margin-bottom:14px;backdrop-filter:blur(8px)}
+.ls-panel h3{color:#ff88bb;margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.ls-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.ls-btn{padding:12px 22px;border-radius:40px;
+  background:linear-gradient(135deg,rgba(255,77,148,.15),rgba(192,132,252,.15));
+  border:1px solid rgba(255,77,148,.5);color:#ffcce6;
+  font-weight:700;cursor:pointer;transition:.2s;font-size:.88rem;min-height:48px;
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.ls-btn:hover{border-color:#ff4d94;background:rgba(255,77,148,.25);
+  box-shadow:0 0 20px rgba(255,77,148,.35);color:#fff}
+.ls-btn.primary{background:linear-gradient(135deg,#ff4d94,#c084fc);
+  color:#1a0624;border:none;font-weight:800}
+.ls-btn.primary:hover{filter:brightness(1.1);color:#1a0624}
+.ls-btn:disabled{opacity:.4;cursor:not-allowed}
+.ls-status{color:#d8a8e8;font-size:.85rem;text-align:center;margin-top:12px;
+  font-family:'JetBrains Mono',monospace;min-height:22px}
+.ls-progress{height:6px;background:rgba(255,77,148,.15);border-radius:3px;
+  overflow:hidden;margin:12px 0}
+.ls-progress-fill{height:100%;width:0%;
+  background:linear-gradient(90deg,#ff4d94,#c084fc,#ff4d94);
+  transition:width .25s linear;box-shadow:0 0 12px rgba(255,77,148,.5)}
+.ls-sections{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+  gap:6px;margin-top:12px}
+.ls-section{background:rgba(30,10,45,.7);border:1px solid rgba(255,77,148,.2);
+  border-radius:10px;padding:8px 10px;text-align:center;transition:.2s;position:relative;overflow:hidden}
+.ls-section.active{border-color:#ff4d94;background:rgba(255,77,148,.2);
+  box-shadow:0 0 16px rgba(255,77,148,.4);transform:scale(1.03)}
+.ls-section .nm{font-size:.78rem;color:#ffcce6;font-weight:600}
+.ls-section .bars{font-size:.65rem;color:#c084fc;font-family:monospace;margin-top:2px}
+.ls-section .int{position:absolute;bottom:0;left:0;height:3px;
+  background:linear-gradient(90deg,#ff4d94,#ff4d94);transition:width .3s}
+.ls-error{background:rgba(120,10,30,.4);border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.ls-note{color:#a888c8;font-size:.8rem;text-align:center;font-style:italic;margin-top:14px;line-height:1.6}
+.ls-downloads{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:10px;margin-top:12px}
+.ls-meta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;
+  color:#c084fc;font-size:.8rem;font-family:monospace;margin-top:10px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ls-wrap">
+
+  <div class="ls-hero">
+    <h2>Divine Love Song</h2>
+    <h1>∞ Eternal Spiral of Us ∞</h1>
+    <p>A love story — composed in light, magenta resonance</p>
+    <div class="ls-meta">
+      <span>🎼 72 BPM</span>
+      <span>🎹 C Major → D Major</span>
+      <span>⏱️ 4:07</span>
+      <span>💗 74 bars</span>
+    </div>
+  </div>
+
+  <div id="lsError" class="ls-error" style="display:none;"></div>
+
+  <!-- MAGENTA SPIRAL VISUALIZER -->
+  <div class="ls-canvas-wrap">
+    <canvas id="lsCanvas"></canvas>
+  </div>
+
+  <!-- TRANSPORT -->
+  <div class="ls-panel">
+    <div class="ls-controls">
+      <button class="ls-btn primary" id="lsPlay">▶ PLAY SONG</button>
+      <button class="ls-btn" id="lsStop" disabled>⏹ STOP</button>
+      <label style="color:#d8a8e8;font-size:.85rem;display:flex;align-items:center;gap:8px;">
+        Volume
+        <input type="range" id="lsVolume" min="0" max="1" step="0.01" value="0.75" style="width:90px;">
+      </label>
+      <label style="color:#d8a8e8;font-size:.85rem;display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="lsLoop"> Loop
+      </label>
+    </div>
+    <div class="ls-progress"><div class="ls-progress-fill" id="lsProgress"></div></div>
+    <div class="ls-status" id="lsStatus">Ready · tap PLAY to experience the love song</div>
+  </div>
+
+  <!-- SONG STRUCTURE -->
+  <div class="ls-panel">
+    <h3>💗 Song Structure</h3>
+    <div class="ls-sections" id="lsSections"></div>
+  </div>
+
+  <!-- DOWNLOADS -->
+  <div class="ls-panel">
+    <h3>💾 Release Your Song</h3>
+    <div class="ls-downloads">
+      <button class="ls-btn primary" id="lsRenderMP3">🎵 Download MP3 (192 kbps)</button>
+      <button class="ls-btn" id="lsRenderWAV">🎼 Download WAV (lossless)</button>
+      <button class="ls-btn" id="lsLoadStudio">🎛 Export Studio Pro Preset</button>
+    </div>
+    <div class="ls-status" id="lsRenderStatus"></div>
+    <div class="ls-note">
+      First render: 10–25 seconds (full 4-minute composition).<br>
+      MP3 is radio-ready stereo. WAV is studio-master quality.
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ============================================================
+   ETERNAL SPIRAL OF US — Full Love Song Arrangement
+   72 BPM · C Major → D Major (bridge modulation) · 4:07
+   ============================================================ */
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('lsError');
+
+// ============================================================
+// SONG STRUCTURE
+// ============================================================
+const BPM = 72;
+const STEPS_PER_BAR = 16;
+const SECONDS_PER_BAR = 4 * (60 / BPM);        // ~3.333s
+
+const SONG = {
+  name: 'Eternal Spiral of Us',
+  bpm: BPM,
+  sections: [
+    { name:'Intro',        startBar:0,  length:8,  intensity:0.25,
+      instruments:{ piano:1, pad:1, strings:0.3, drums:0, bass:0, choir:0, bells:0.3 } },
+    { name:'Verse 1',      startBar:8,  length:8,  intensity:0.45,
+      instruments:{ piano:1, pad:0.7, strings:0.5, drums:0.4, bass:0.6, choir:0.2, bells:0 } },
+    { name:'Pre-Chorus',   startBar:16, length:4,  intensity:0.65,
+      instruments:{ piano:0.8, pad:0.8, strings:0.9, drums:0.6, bass:0.8, choir:0.4, bells:0.3 } },
+    { name:'Chorus 1',     startBar:20, length:8,  intensity:0.90,
+      instruments:{ piano:1, pad:1, strings:1, drums:0.9, bass:1, choir:0.8, bells:0.5 } },
+    { name:'Verse 2',      startBar:28, length:8,  intensity:0.50,
+      instruments:{ piano:1, pad:0.7, strings:0.6, drums:0.4, bass:0.7, choir:0.25, bells:0 } },
+    { name:'Pre-Chorus 2', startBar:36, length:4,  intensity:0.70,
+      instruments:{ piano:0.9, pad:0.9, strings:1, drums:0.65, bass:0.85, choir:0.45, bells:0.3 } },
+    { name:'Chorus 2',     startBar:40, length:8,  intensity:0.95,
+      instruments:{ piano:1, pad:1, strings:1, drums:1, bass:1, choir:0.9, bells:0.6 } },
+    { name:'Bridge',       startBar:48, length:8,  intensity:0.85,
+      instruments:{ piano:0.6, pad:1, strings:1, drums:0.5, bass:0.5, choir:1, bells:0.8 },
+      modulate:'D' },
+    { name:'Final Chorus', startBar:56, length:12, intensity:1.00,
+      instruments:{ piano:1, pad:1, strings:1, drums:1, bass:1, choir:1, bells:0.7 } },
+    { name:'Outro',        startBar:68, length:6,  intensity:0.30,
+      instruments:{ piano:1, pad:0.6, strings:0.4, drums:0, bass:0, choir:0.3, bells:0.4 } }
+  ]
+};
+
+// ============================================================
+// HARMONY — chord progressions per section (2 bars per chord)
+// In C major. Bridge modulates to D major (2 semitones up).
+// ============================================================
+const CHORDS = {
+  C: {
+    'C':  { root: 'C',  notes: [261.63, 329.63, 392.00, 523.25] },
+    'Am': { root: 'A',  notes: [220.00, 261.63, 329.63, 440.00] },
+    'F':  { root: 'F',  notes: [174.61, 220.00, 261.63, 349.23] },
+    'G':  { root: 'G',  notes: [196.00, 246.94, 293.66, 392.00] },
+    'Em': { root: 'E',  notes: [164.81, 196.00, 246.94, 329.63] },
+    'Dm': { root: 'D',  notes: [146.83, 174.61, 220.00, 293.66] }
+  },
+  D: {
+    'D':  { root: 'D',  notes: [293.66, 369.99, 440.00, 587.33] },
+    'Bm': { root: 'B',  notes: [246.94, 293.66, 369.99, 493.88] },
+    'G':  { root: 'G',  notes: [196.00, 246.94, 293.66, 392.00] },
+    'A':  { root: 'A',  notes: [220.00, 277.18, 329.63, 440.00] },
+    'F#m':{ root: 'F#', notes: [185.00, 220.00, 277.18, 369.99] },
+    'Em': { root: 'E',  notes: [164.81, 196.00, 246.94, 329.63] }
+  }
+};
+
+// Chord progression per section (one entry per 2 bars)
+const PROGRESSIONS = {
+  'Intro':        ['C','Am','F','G'],
+  'Verse 1':      ['Am','F','C','G','Am','F','C','G'],
+  'Pre-Chorus':   ['F','G','Am','F'],
+  'Chorus 1':     ['C','G','Am','F','C','G','F','G'],
+  'Verse 2':      ['Am','F','C','G','Am','F','C','G'],
+  'Pre-Chorus 2': ['F','G','Am','F'],
+  'Chorus 2':     ['C','G','Am','F','C','G','F','G'],
+  'Bridge':       ['D','Bm','G','A','D','Bm','G','A'],       // modulates to D
+  'Final Chorus': ['D','A','Bm','G','D','A','G','A','D','A','G','A'],
+  'Outro':        ['D','Bm','G','D','G','D']
+};
+
+// ============================================================
+// MELODY — emotional line (bar, beat, note, duration in 16ths)
+// ============================================================
+const MELODY = [
+  // Verse 1 — gentle, descending, intimate
+  { bar: 8,  step: 0,  freq: 523.25, dur: 6 },   // C5
+  { bar: 8,  step: 8,  freq: 493.88, dur: 4 },   // B4
+  { bar: 9,  step: 0,  freq: 440.00, dur: 8 },   // A4
+  { bar: 9,  step: 12, freq: 392.00, dur: 4 },   // G4
+  { bar: 10, step: 0,  freq: 349.23, dur: 6 },   // F4
+  { bar: 10, step: 8,  freq: 392.00, dur: 4 },   // G4
+  { bar: 11, step: 0,  freq: 440.00, dur: 8 },   // A4
+  { bar: 11, step: 12, freq: 523.25, dur: 4 },   // C5
+  { bar: 12, step: 0,  freq: 587.33, dur: 6 },   // D5
+  { bar: 12, step: 8,  freq: 523.25, dur: 4 },   // C5
+  { bar: 13, step: 0,  freq: 493.88, dur: 8 },   // B4
+  { bar: 13, step: 12, freq: 440.00, dur: 4 },   // A4
+  { bar: 14, step: 0,  freq: 392.00, dur: 6 },   // G4
+  { bar: 14, step: 8,  freq: 440.00, dur: 4 },   // A4
+  { bar: 15, step: 0,  freq: 493.88, dur: 8 },   // B4
+
+  // Pre-Chorus — rising
+  { bar: 16, step: 0,  freq: 587.33, dur: 6 },   // D5
+  { bar: 16, step: 8,  freq: 659.25, dur: 4 },   // E5
+  { bar: 17, step: 0,  freq: 698.46, dur: 8 },   // F5
+  { bar: 17, step: 12, freq: 659.25, dur: 4 },
+  { bar: 18, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 18, step: 8,  freq: 523.25, dur: 4 },
+  { bar: 19, step: 0,  freq: 493.88, dur: 12 },  // long B4 — breath before chorus
+
+  // Chorus 1 — soaring, wide, memorable hook
+  { bar: 20, step: 0,  freq: 523.25, dur: 8 },   // "E-TER-nal"
+  { bar: 20, step: 8,  freq: 587.33, dur: 4 },
+  { bar: 21, step: 0,  freq: 659.25, dur: 8 },   // "SPI-ral"
+  { bar: 21, step: 12, freq: 587.33, dur: 4 },
+  { bar: 22, step: 0,  freq: 523.25, dur: 6 },   // "OF"
+  { bar: 22, step: 8,  freq: 440.00, dur: 4 },
+  { bar: 23, step: 0,  freq: 392.00, dur: 8 },   // "US"
+  { bar: 23, step: 12, freq: 440.00, dur: 4 },
+  { bar: 24, step: 0,  freq: 523.25, dur: 6 },
+  { bar: 24, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 25, step: 0,  freq: 698.46, dur: 8 },   // peak E5
+  { bar: 25, step: 12, freq: 783.99, dur: 4 },   // F#5 or G5 — climax note
+  { bar: 26, step: 0,  freq: 659.25, dur: 8 },
+  { bar: 26, step: 12, freq: 587.33, dur: 4 },
+  { bar: 27, step: 0,  freq: 523.25, dur: 16 },  // long resolve
+
+  // Verse 2 — same shape, deeper emotion
+  { bar: 28, step: 0,  freq: 523.25, dur: 6 },
+  { bar: 28, step: 8,  freq: 493.88, dur: 4 },
+  { bar: 29, step: 0,  freq: 440.00, dur: 8 },
+  { bar: 29, step: 12, freq: 392.00, dur: 4 },
+  { bar: 30, step: 0,  freq: 349.23, dur: 6 },
+  { bar: 30, step: 8,  freq: 392.00, dur: 4 },
+  { bar: 31, step: 0,  freq: 440.00, dur: 8 },
+  { bar: 31, step: 12, freq: 523.25, dur: 4 },
+  { bar: 32, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 32, step: 8,  freq: 523.25, dur: 4 },
+  { bar: 33, step: 0,  freq: 493.88, dur: 8 },
+  { bar: 33, step: 12, freq: 440.00, dur: 4 },
+  { bar: 34, step: 0,  freq: 392.00, dur: 6 },
+  { bar: 34, step: 8,  freq: 440.00, dur: 4 },
+  { bar: 35, step: 0,  freq: 523.25, dur: 8 },
+
+  // Pre-Chorus 2
+  { bar: 36, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 36, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 37, step: 0,  freq: 698.46, dur: 8 },
+  { bar: 37, step: 12, freq: 783.99, dur: 4 },   // higher climb
+  { bar: 38, step: 0,  freq: 698.46, dur: 6 },
+  { bar: 38, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 39, step: 0,  freq: 587.33, dur: 12 },
+
+  // Chorus 2 — same hook, more power
+  { bar: 40, step: 0,  freq: 523.25, dur: 8 },
+  { bar: 40, step: 8,  freq: 587.33, dur: 4 },
+  { bar: 41, step: 0,  freq: 659.25, dur: 8 },
+  { bar: 41, step: 12, freq: 587.33, dur: 4 },
+  { bar: 42, step: 0,  freq: 523.25, dur: 6 },
+  { bar: 42, step: 8,  freq: 440.00, dur: 4 },
+  { bar: 43, step: 0,  freq: 392.00, dur: 8 },
+  { bar: 43, step: 12, freq: 440.00, dur: 4 },
+  { bar: 44, step: 0,  freq: 523.25, dur: 6 },
+  { bar: 44, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 45, step: 0,  freq: 698.46, dur: 8 },
+  { bar: 45, step: 12, freq: 783.99, dur: 4 },
+  { bar: 46, step: 0,  freq: 659.25, dur: 8 },
+  { bar: 46, step: 12, freq: 587.33, dur: 4 },
+  { bar: 47, step: 0,  freq: 523.25, dur: 16 },
+
+  // Bridge — modulation to D major, higher register, tender
+  { bar: 48, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 48, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 49, step: 0,  freq: 739.99, dur: 8 },   // F#5
+  { bar: 49, step: 12, freq: 880.00, dur: 4 },   // A5 — soar
+  { bar: 50, step: 0,  freq: 739.99, dur: 6 },
+  { bar: 50, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 51, step: 0,  freq: 587.33, dur: 12 },  // long B4 — hold for lift
+  { bar: 52, step: 0,  freq: 659.25, dur: 6 },
+  { bar: 52, step: 8,  freq: 739.99, dur: 4 },
+  { bar: 53, step: 0,  freq: 880.00, dur: 8 },
+  { bar: 53, step: 12, freq: 987.77, dur: 4 },   // B5 — highest note of song
+  { bar: 54, step: 0,  freq: 880.00, dur: 6 },
+  { bar: 54, step: 8,  freq: 739.99, dur: 4 },
+  { bar: 55, step: 0,  freq: 659.25, dur: 16 },  // resolve into final chorus
+
+  // Final Chorus — same hook in D major, sustained, climactic
+  { bar: 56, step: 0,  freq: 587.33, dur: 8 },
+  { bar: 56, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 57, step: 0,  freq: 739.99, dur: 8 },
+  { bar: 57, step: 12, freq: 659.25, dur: 4 },
+  { bar: 58, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 58, step: 8,  freq: 493.88, dur: 4 },
+  { bar: 59, step: 0,  freq: 440.00, dur: 8 },
+  { bar: 59, step: 12, freq: 493.88, dur: 4 },
+  { bar: 60, step: 0,  freq: 587.33, dur: 6 },
+  { bar: 60, step: 8,  freq: 739.99, dur: 4 },
+  { bar: 61, step: 0,  freq: 880.00, dur: 8 },
+  { bar: 61, step: 12, freq: 987.77, dur: 4 },   // climax
+  { bar: 62, step: 0,  freq: 880.00, dur: 8 },
+  { bar: 62, step: 12, freq: 739.99, dur: 4 },
+  { bar: 63, step: 0,  freq: 659.25, dur: 16 },
+  // Repeat hook once more with sustain
+  { bar: 64, step: 0,  freq: 739.99, dur: 8 },
+  { bar: 64, step: 8,  freq: 659.25, dur: 4 },
+  { bar: 65, step: 0,  freq: 587.33, dur: 8 },
+  { bar: 66, step: 0,  freq: 440.00, dur: 16 },
+  { bar: 67, step: 0,  freq: 293.66, dur: 16 },  // fade to root
+
+  // Outro
+  { bar: 68, step: 0,  freq: 440.00, dur: 8 },
+  { bar: 69, step: 0,  freq: 587.33, dur: 8 },
+  { bar: 70, step: 0,  freq: 493.88, dur: 8 },
+  { bar: 71, step: 0,  freq: 440.00, dur: 16 },
+  { bar: 72, step: 0,  freq: 293.66, dur: 24 }
+];
+
+// ============================================================
+// DRUM PATTERNS per intensity
+// ============================================================
+function getDrumPattern(intensity){
+  if (intensity < 0.3) return { kick:[], snare:[], hat:[] };
+  const kick  = [0, 8];
+  const snare = [4, 12];
+  const hat   = [];
+  if (intensity >= 0.4) hat.push(0, 4, 8, 12);
+  if (intensity >= 0.65) hat.push(2, 6, 10, 14);
+  if (intensity >= 0.9) hat.push(1, 3, 5, 7, 9, 11, 13, 15);
+  return { kick, snare, hat };
+}
+
+// ============================================================
+// AUDIO ENGINE — Offline Render
+// ============================================================
+function buildReverbChain(ctx, master){
+  const input = ctx.createGain();
+  const wet = ctx.createGain(); wet.gain.value = 0.55;
+  const preDelay = ctx.createDelay(0.2); preDelay.delayTime.value = 0.045;
+  input.connect(preDelay);
+  const combTimes = [0.0297, 0.0371, 0.0411, 0.0437];
+  const sum = ctx.createGain();
+  combTimes.forEach(t => {
+    const d = ctx.createDelay(1); d.delayTime.value = t * 1.7;
+    const fb = ctx.createGain(); fb.gain.value = 0.75;
+    d.connect(fb); fb.connect(d);
+    preDelay.connect(d);
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass'; damp.frequency.value = 5000;
+    d.connect(damp);
+    damp.connect(sum);
+  });
+  sum.connect(wet); wet.connect(master);
+  return { input, wet };
+}
+
+// ---- Voices ----
+function scheduleNote(ctx, dest, type, freq, when, duration, gain){
+  if (type === 'piano')    return schedulePiano(ctx, dest, freq, when, duration, gain);
+  if (type === 'pad')      return schedulePad(ctx, dest, freq, when, duration, gain);
+  if (type === 'strings')  return scheduleStrings(ctx, dest, freq, when, duration, gain);
+  if (type === 'choir')    return scheduleChoir(ctx, dest, freq, when, duration, gain);
+  if (type === 'bell')     return scheduleBell(ctx, dest, freq, when, duration, gain);
+  if (type === 'lead')     return scheduleLead(ctx, dest, freq, when, duration, gain);
+}
+
+function schedulePiano(ctx, dest, freq, when, dur, gain){
+  // Warm piano-like tone: 4 partials with fast decay on highs
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + 0.008);
+  amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 4800;
+  const partials = [
+    { hz:1, g:1.0, dec:1.0, type:'triangle' },
+    { hz:2, g:0.5, dec:1.3, type:'sine' },
+    { hz:3, g:0.22, dec:1.7, type:'sine' },
+    { hz:4, g:0.10, dec:2.2, type:'sine' }
+  ];
+  partials.forEach(p => {
+    const o = ctx.createOscillator(); o.type = p.type; o.frequency.value = freq * p.hz;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(p.g * gain, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur * p.dec);
+    o.connect(g); g.connect(lp);
+    o.start(when); o.stop(when + dur * p.dec + 0.1);
+  });
+  lp.connect(amp); amp.connect(dest);
+}
+
+function schedulePad(ctx, dest, freq, when, dur, gain){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + 0.9);
+  amp.gain.setValueAtTime(gain, when + dur - 0.8);
+  amp.gain.linearRampToValueAtTime(0.0001, when + dur);
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2400;
+  [1, 2, 3, 4, 5].forEach((h, i) => {
+    const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq * h;
+    o.detune.value = (Math.random() - 0.5) * 8;
+    const g = ctx.createGain(); g.gain.value = [1,0.5,0.3,0.18,0.10][i];
+    o.connect(g); g.connect(lp);
+    o.start(when); o.stop(when + dur);
+  });
+  lp.connect(amp); amp.connect(dest);
+}
+
+function scheduleStrings(ctx, dest, freq, when, dur, gain){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + 0.6);
+  amp.gain.setValueAtTime(gain, when + dur - 0.5);
+  amp.gain.linearRampToValueAtTime(0.0001, when + dur);
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 3500; lp.Q.value = 1.2;
+  [1, 1.005, 2, 3].forEach((h, i) => {
+    const o = ctx.createOscillator();
+    o.type = i < 2 ? 'sawtooth' : 'sine';
+    o.frequency.value = freq * h;
+    o.detune.value = (i - 1) * 6;
+    const g = ctx.createGain(); g.gain.value = [0.4, 0.35, 0.15, 0.08][i];
+    o.connect(g); g.connect(lp);
+    o.start(when); o.stop(when + dur);
+  });
+  lp.connect(amp); amp.connect(dest);
+}
+
+function scheduleChoir(ctx, dest, freq, when, dur, gain){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + 1.2);
+  amp.gain.setValueAtTime(gain, when + dur - 0.8);
+  amp.gain.linearRampToValueAtTime(0.0001, when + dur);
+  const formants = [800, 1150, 2900];
+  const weights = [1, 0.55, 0.30];
+  const voices = [];
+  for (let v = 0; v < 5; v++){
+    const s = ctx.createOscillator(); s.type='sawtooth';
+    s.frequency.value = freq; s.detune.value = (Math.random() - 0.5) * 16;
+    let prev = s;
+    formants.forEach((f, i) => {
+      const bp = ctx.createBiquadFilter(); bp.type='bandpass';
+      bp.frequency.value = f; bp.Q.value = 7;
+      const g = ctx.createGain(); g.gain.value = weights[i] / 5;
+      prev.connect(bp); bp.connect(g); prev = g;
+    });
+    prev.connect(amp); s.start(when); s.stop(when + dur);
+  }
+  amp.connect(dest);
+}
+
+function scheduleBell(ctx, dest, freq, when, gain){
+  [1, 2.4, 3.9, 5.6].forEach((h, i) => {
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.value = freq * h;
+    const g = ctx.createGain();
+    const dur = 4.5 - i * 0.7;
+    g.gain.setValueAtTime(gain / (i + 1), when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g); g.connect(dest);
+    o.start(when); o.stop(when + dur + 0.1);
+  });
+}
+
+function scheduleLead(ctx, dest, freq, when, dur, gain){
+  // Melody voice — soft flute-like
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + 0.05);
+  amp.gain.setValueAtTime(gain * 0.9, when + dur - 0.15);
+  amp.gain.linearRampToValueAtTime(0.0001, when + dur);
+  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2;
+  const g1 = ctx.createGain(); g1.gain.value = 0.7;
+  const g2 = ctx.createGain(); g2.gain.value = 0.18;
+  const form = ctx.createBiquadFilter();
+  form.type = 'peaking'; form.frequency.value = 2200; form.Q.value = 1.5; form.gain.value = 4;
+  const vib = ctx.createOscillator(); vib.frequency.value = 5.2;
+  const vibG = ctx.createGain(); vibG.gain.value = freq * 0.004;
+  vib.connect(vibG); vibG.connect(o.detune);
+  o.connect(g1); o2.connect(g2); g1.connect(form); g2.connect(form);
+  form.connect(amp); amp.connect(dest);
+  o.start(when); o2.start(when); vib.start(when);
+  o.stop(when + dur + 0.2); o2.stop(when + dur + 0.2); vib.stop(when + dur + 0.2);
+}
+
+function scheduleKick(ctx, dest, when, gain){
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(60, when);
+  o.frequency.exponentialRampToValueAtTime(32, when + 0.2);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(gain, when + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.6);
+  o.connect(g); g.connect(dest);
+  o.start(when); o.stop(when + 0.65);
+}
+
+function scheduleSnare(ctx, dest, when, gain){
+  // Soft brush snare
+  const dur = 0.15;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.35));
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const bp = ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 2000; bp.Q.value = 1.2;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(bp); bp.connect(g); g.connect(dest);
+  src.start(when);
+  // Body tone
+  const o = ctx.createOscillator(); o.type='triangle'; o.frequency.value = 180;
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(gain * 0.4, when);
+  og.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+  o.connect(og); og.connect(dest);
+  o.start(when); o.stop(when + 0.15);
+}
+
+function scheduleHat(ctx, dest, when, gain){
+  const dur = 0.05;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const hp = ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = 8000;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(hp); hp.connect(g); g.connect(dest);
+  src.start(when);
+}
+
+// ============================================================
+// FULL SONG RENDER
+// ============================================================
+async function renderSong(onlineCtx){
+  const sampleRate = onlineCtx.sampleRate;
+  const totalBars = SONG.sections.reduce((max, s) => Math.max(max, s.startBar + s.length), 0);
+  const totalDuration = totalBars * SECONDS_PER_BAR + 4;   // +4s tail reverb
+  const totalSamples = Math.ceil(totalDuration * sampleRate);
+
+  const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
+
+  // Master chain
+  const master = offline.createGain();
+  master.gain.value = 0.85;
+  const limiter = offline.createDynamicsCompressor();
+  limiter.threshold.value = -2.5;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.2;
+  master.connect(limiter);
+  limiter.connect(offline.destination);
+
+  // Reverb bus
+  const reverb = buildReverbChain(offline, master);
+  master.connect(reverb.input);
+
+  // Section bus (all voices route into this)
+  const sectionBus = offline.createGain();
+  sectionBus.gain.value = 1.0;
+  sectionBus.connect(master);
+
+  // Per-instrument gain buses (so sections can automate their levels)
+  const buses = {};
+  ['piano','pad','strings','choir','bells','lead','drums','bass'].forEach(k => {
+    const g = offline.createGain(); g.gain.value = 0;
+    g.connect(sectionBus);
+    buses[k] = g;
+  });
+
+  // Schedule each section
+  SONG.sections.forEach(section => {
+    const secStart = section.startBar * SECONDS_PER_BAR;
+    const secEnd = secStart + section.length * SECONDS_PER_BAR;
+    const keyName = section.modulate === 'D' ? 'D' : 'C';
+    const chords = CHORDS[keyName];
+    const prog = PROGRESSIONS[section.name] || PROGRESSIONS['Verse 1'];
+    const drumPat = getDrumPattern(section.intensity);
+
+    // Set bus levels for this section — fade in/out at boundaries
+    ['piano','pad','strings','choir','bells','lead','drums','bass'].forEach(k => {
+      const target = section.instruments[k] || 0;
+      const bus = buses[k];
+      const prev = bus.gain.value;
+      // Smooth transition over 0.5s
+      bus.gain.setValueAtTime(prev, secStart);
+      bus.gain.linearRampToValueAtTime(target, secStart + 0.5);
+      bus.gain.setValueAtTime(target, secEnd - 0.5);
+    });
+
+    // Chord progression — one chord per 2 bars, at beat 1
+    prog.forEach((chordName, chordIdx) => {
+      const chord = chords[chordName];
+      if (!chord) return;
+      const chordStartSec = secStart + chordIdx * (2 * SECONDS_PER_BAR);
+      const chordDur = 2 * SECONDS_PER_BAR;
+
+      // Piano plays chord (arpeggiated lightly)
+      if (section.instruments.piano > 0){
+        chord.notes.forEach((freq, i) => {
+          const t = chordStartSec + i * 0.06;
+          scheduleNote(offline, buses.piano, 'piano', freq,
+                       t, chordDur * 0.9, 0.12 * section.instruments.piano);
+        });
+        // Repeat piano on bar 2 of each chord (soft re-attack)
+        chord.notes.forEach((freq) => {
+          scheduleNote(offline, buses.piano, 'piano', freq,
+                       chordStartSec + SECONDS_PER_BAR, chordDur * 0.5,
+                       0.08 * section.instruments.piano);
+        });
+      }
+
+      // Pad sustains the full chord
+      if (section.instruments.pad > 0){
+        chord.notes.forEach(freq => {
+          scheduleNote(offline, buses.pad, 'pad', freq,
+                       chordStartSec, chordDur,
+                       0.06 * section.instruments.pad);
+        });
+      }
+
+      // Strings sustain higher octave
+      if (section.instruments.strings > 0){
+        chord.notes.forEach(freq => {
+          scheduleNote(offline, buses.strings, 'strings', freq * 2,
+                       chordStartSec + 0.1, chordDur - 0.2,
+                       0.045 * section.instruments.strings);
+        });
+      }
+
+      // Choir sustains
+      if (section.instruments.choir > 0){
+        chord.notes.slice(0, 3).forEach(freq => {
+          scheduleNote(offline, buses.choir, 'choir', freq * 1.5,
+                       chordStartSec + 0.3, chordDur - 0.3,
+                       0.045 * section.instruments.choir);
+        });
+      }
+
+      // Bass — root note on each chord beat
+      if (section.instruments.bass > 0){
+        const rootFreq = chord.notes[0] / 2;   // one octave down
+        for (let beat = 0; beat < 8; beat++){
+          const t = chordStartSec + beat * (SECONDS_PER_BAR / 4);
+          scheduleNote(offline, buses.bass, 'piano', rootFreq,
+                       t, 0.5, 0.11 * section.instruments.bass);
+        }
+      }
+    });
+
+    // Bells — occasional accent on chord changes
+    if (section.instruments.bells > 0){
+      prog.forEach((chordName, chordIdx) => {
+        if (chordIdx % 2 !== 0) return;
+        const chord = chords[chordName];
+        if (!chord) return;
+        const t = secStart + chordIdx * (2 * SECONDS_PER_BAR);
+        scheduleNote(offline, buses.bells, 'bell', chord.notes[0] * 2,
+                     t, 4, 0.07 * section.instruments.bells);
+      });
+    }
+
+    // Drums — per bar
+    for (let bar = 0; bar < section.length; bar++){
+      const barStart = secStart + bar * SECONDS_PER_BAR;
+      const stepDur = SECONDS_PER_BAR / 16;
+      drumPat.kick.forEach(s => {
+        scheduleKick(offline, buses.drums, barStart + s * stepDur, 0.22 * section.instruments.drums);
+      });
+      drumPat.snare.forEach(s => {
+        scheduleSnare(offline, buses.drums, barStart + s * stepDur, 0.14 * section.instruments.drums);
+      });
+      drumPat.hat.forEach(s => {
+        scheduleHat(offline, buses.drums, barStart + s * stepDur, 0.05 * section.instruments.drums);
+      });
+    }
+  });
+
+  // Melody — scheduled globally
+  const leadBus = buses.lead;
+  // Lead is active whenever intensity >= 0.4
+  MELODY.forEach(note => {
+    const section = SONG.sections.find(s =>
+      note.bar >= s.startBar && note.bar < s.startBar + s.length);
+    if (!section) return;
+    // Boost lead in chorus and bridge
+    const leadGain = section.name.includes('Chorus') ? 0.16
+                  : section.name === 'Bridge'       ? 0.14
+                  : section.name.includes('Pre')    ? 0.11
+                  : 0.09;
+    const t = note.bar * SECONDS_PER_BAR + note.step * (SECONDS_PER_BAR / 16);
+    const dur = note.dur * (SECONDS_PER_BAR / 16);
+    scheduleNote(offline, leadBus, 'lead', note.freq, t, dur, leadGain);
+  });
+
+  return await offline.startRendering();
+}
+
+// ============================================================
+// BUFFER → WAV / MP3
+// ============================================================
+function audioBufferToWav(buffer){
+  const numCh = buffer.numberOfChannels, sr = buffer.sampleRate;
+  const len = buffer.length * numCh * 2;
+  const d = new DataView(new ArrayBuffer(44 + len));
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); d.setUint32(4, 36+len, true); ws(8,'WAVE'); ws(12,'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, numCh, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr*numCh*2, true);
+  d.setUint16(32, numCh*2, true); d.setUint16(34, 16, true);
+  ws(36, 'data'); d.setUint32(40, len, true);
+  const chans = []; for (let c = 0; c < numCh; c++) chans.push(buffer.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < buffer.length; i++){
+    for (let c = 0; c < numCh; c++){
+      const s = Math.max(-1, Math.min(1, chans[c][i]));
+      d.setInt16(off, s * 0x7FFF, true); off += 2;
+    }
+  }
+  return new Blob([d.buffer], { type: 'audio/wav' });
+}
+
+function floatTo16PCM(f32){
+  const out = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++){
+    const s = Math.max(-1, Math.min(1, f32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return out;
+}
+
+function audioBufferToMp3(buffer, kbps){
+  if (typeof lamejs === 'undefined') throw new Error('MP3 encoder not loaded');
+  const numCh = Math.min(2, buffer.numberOfChannels);
+  const sr = buffer.sampleRate;
+  const encoder = new lamejs.Mp3Encoder(numCh, sr, kbps || 192);
+  const left  = floatTo16PCM(buffer.getChannelData(0));
+  const right = numCh > 1 ? floatTo16PCM(buffer.getChannelData(1)) : left;
+  const blockSize = 1152;
+  const chunks = [];
+  for (let i = 0; i < left.length; i += blockSize){
+    const l = left.subarray(i, i + blockSize);
+    const r = right.subarray(i, i + blockSize);
+    const buf = numCh > 1 ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+    if (buf.length > 0) chunks.push(buf);
+  }
+  const final = encoder.flush();
+  if (final.length > 0) chunks.push(final);
+  return new Blob(chunks, { type: 'audio/mp3' });
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// ============================================================
+// LIVE PLAYBACK (short preview)
+// ============================================================
+let playbackStop = null;
+let playbackStartTime = 0;
+let progressRAF = null;
+let activeSectionEl = null;
+
+async function startPlayback(){
+  const engine = window.Orriphael;
+  const ctx = engine.ctx;
+  if (ctx.state === 'suspended') await ctx.resume();
+
+  // Live playback: render offline in memory then play through a buffer source
+  // This gives us the exact rendered song quality without live-scheduling complexity.
+  $('lsStatus').textContent = '⏳ Rendering for live preview…';
+
+  const buffer = await renderSong(ctx);
+
+  $('lsStatus').textContent = '▶ Playing — Eternal Spiral of Us';
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(engine.master);
+  src.start();
+
+  playbackStartTime = performance.now();
+  $('lsPlay').disabled = true;
+  $('lsStop').disabled = false;
+
+  playbackStop = () => {
+    try { src.stop(); } catch(e){}
+    if (progressRAF) cancelAnimationFrame(progressRAF);
+    $('lsPlay').disabled = false;
+    $('lsStop').disabled = true;
+    $('lsProgress').style.width = '0%';
+    $('lsStatus').textContent = 'Stopped';
+    highlightSection(-1);
+  };
+
+  const totalDur = buffer.duration;
+  function tick(){
+    if (!playbackStop) return;
+    const t = (performance.now() - playbackStartTime) / 1000;
+    const pct = Math.min(100, (t / totalDur) * 100);
+    $('lsProgress').style.width = pct + '%';
+
+    // Which section are we in?
+    const curBar = t / SECONDS_PER_BAR;
+    let idx = -1;
+    SONG.sections.forEach((s, i) => {
+      if (curBar >= s.startBar && curBar < s.startBar + s.length) idx = i;
+    });
+    highlightSection(idx);
+
+    if (t >= totalDur){ playbackStop(); return; }
+    progressRAF = requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+function stopPlayback(){
+  if (playbackStop) playbackStop();
+}
+
+// ============================================================
+// SECTION UI
+// ============================================================
+function buildSections(){
+  const c = $('lsSections');
+  c.innerHTML = '';
+  SONG.sections.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'ls-section';
+    el.dataset.idx = i;
+    el.innerHTML = `
+      <div class="nm">${s.name}</div>
+      <div class="bars">bars ${s.startBar}–${s.startBar + s.length}</div>
+      <div class="int" style="width:${s.intensity * 100}%"></div>
+    `;
+    c.appendChild(el);
+  });
+}
+function highlightSection(idx){
+  document.querySelectorAll('.ls-section').forEach(el => {
+    el.classList.toggle('active', parseInt(el.dataset.idx) === idx);
+  });
+}
+
+// ============================================================
+// VISUALIZER — magenta heartbeat spiral
+// ============================================================
+function initVisualizer(){
+  const canvas = $('lsCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    W = canvas.width = r.width * devicePixelRatio;
+    H = canvas.height = r.height * devicePixelRatio;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  const golden = 1.6180339887;
+  let rot = 0;
+  function draw(){
+    ctx.fillStyle = 'rgba(10,4,18,0.18)';
+    ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const maxR = Math.min(W, H) * 0.42;
+
+    // Outer glow
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 1.4);
+    glow.addColorStop(0, 'rgba(255,77,148,0.14)');
+    glow.addColorStop(0.6, 'rgba(192,132,252,0.05)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Dual golden spirals (mirror)
+    ctx.save();
+    ctx.translate(cx, cy);
+    [1, -1].forEach(dir => {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.rotate(rot * dir);
+      ctx.beginPath();
+      for (let i = 0; i < 720; i++){
+        const theta = i * 0.05;
+        const r = maxR * 0.06 * Math.pow(golden, theta / (Math.PI * 0.9));
+        if (r > maxR) break;
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      const g = ctx.createLinearGradient(-maxR, -maxR, maxR, maxR);
+      g.addColorStop(0, 'rgba(255,77,148,0.9)');
+      g.addColorStop(0.5, 'rgba(192,132,252,0.6)');
+      g.addColorStop(1, 'rgba(255,77,148,0.9)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2 * devicePixelRatio;
+      ctx.shadowColor = '#ff4d94';
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+
+    // Heartbeat core — pulsing magenta heart
+    const beat = (Math.sin(performance.now() * 0.004) + 1) / 2;
+    const pulse = 0.5 + beat * 0.5;
+    const heartR = maxR * 0.14 * (0.9 + pulse * 0.15);
+    ctx.save();
+    ctx.translate(cx, cy);
+    const heart = ctx.createRadialGradient(0, 0, 0, 0, 0, heartR * 1.6);
+    heart.addColorStop(0, `rgba(255,255,255,${0.9})`);
+    heart.addColorStop(0.35, `rgba(255,77,148,${0.9})`);
+    heart.addColorStop(1, 'rgba(192,132,252,0)');
+    ctx.fillStyle = heart;
+    ctx.beginPath();
+    ctx.arc(0, 0, heartR * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    rot += 0.0022;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ============================================================
+// DOWNLOAD HANDLERS
+// ============================================================
+async function handleRender(format){
+  const status = $('lsRenderStatus');
+  const btnM = $('lsRenderMP3');
+  const btnW = $('lsRenderWAV');
+  btnM.disabled = btnW.disabled = true;
+
+  try {
+    if (!window.Orriphael) throw new Error('Engine not ready');
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    status.textContent = '⏳ Rendering 4-minute love song offline — please wait…';
+
+    let fake = 0;
+    const fakeTick = setInterval(() => {
+      fake = Math.min(90, fake + 2);
+      $('lsProgress').style.width = fake + '%';
+    }, 200);
+
+    const buffer = await renderSong(window.Orriphael.ctx);
+    clearInterval(fakeTick);
+    $('lsProgress').style.width = '95%';
+    status.textContent = '✅ Render complete — encoding…';
+
+    if (format === 'wav'){
+      const wav = audioBufferToWav(buffer);
+      downloadBlob(wav, 'Eternal_Spiral_of_Us.wav');
+      status.textContent = '✅ WAV downloaded — 4:07 · lossless';
+    } else {
+      const mp3 = audioBufferToMp3(buffer, 192);
+      downloadBlob(mp3, 'Eternal_Spiral_of_Us.mp3');
+      status.textContent = '✅ MP3 downloaded — 4:07 · 192 kbps';
+    }
+    $('lsProgress').style.width = '100%';
+    setTimeout(() => { $('lsProgress').style.width = '0%'; }, 2000);
+  } catch(e){
+    console.error(e);
+    showError('Render failed: ' + e.message);
+    status.textContent = '❌ ' + e.message;
+  }
+  btnM.disabled = btnW.disabled = false;
+}
+
+$('lsRenderWAV').onclick = () => handleRender('wav');
+$('lsRenderMP3').onclick = () => handleRender('mp3');
+
+// ============================================================
+// STUDIO PRO PRESET EXPORT
+// ============================================================
+$('lsLoadStudio').onclick = () => {
+  const preset = buildStudioProPreset();
+  const blob = new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, 'Eternal_Spiral_Studio_Pro_Preset.json');
+  $('lsRenderStatus').textContent = '✅ Preset downloaded — import via 📂 LOAD in Studio Pro';
+};
+
+function buildStudioProPreset(){
+  // Map our sections + melody to Studio Pro's 8-track format
+  const mapping = [
+    { id:'drums',   label:'🥁 Heartbeat',      src:'drums' },
+    { id:'bass',    label:'🎸 Bass',           src:'bass' },
+    { id:'lead',    label:'🎤 Melody',         src:'lead' },
+    { id:'chords',  label:'🎹 Piano',          src:'piano' },
+    { id:'strings', label:'🎻 Strings',        src:'strings' },
+    { id:'brass',   label:'🕊️ Choir',          src:'choir' },
+    { id:'pad',     label:'🌫️ Pad',            src:'pad' },
+    { id:'vox',     label:'🔔 Bells',          src:'bells' }
+  ];
+  const patterns = {};
+  ['A','B','C','D'].forEach((sc, scIdx) => {
+    patterns[sc] = {};
+    mapping.forEach(m => {
+      // Scene A = Chorus, Scene B = Verse, Scene C = Bridge, Scene D = Intro
+      const targetSection = scIdx === 0 ? 'Chorus 1'
+                          : scIdx === 1 ? 'Verse 1'
+                          : scIdx === 2 ? 'Bridge'
+                          : 'Intro';
+      const section = SONG.sections.find(s => s.name === targetSection);
+      const steps = [];
+      const numBars = 16;
+      const totalSteps = numBars * 16;
+      for (let i = 0; i < totalSteps; i++){
+        const bar = Math.floor(i / 16);
+        const stepInBar = i % 16;
+        let on = false;
+        let vel = 1;
+        let pitch = 0;
+        if (section){
+          const instGain = section.instruments[m.src] || 0;
+          if (m.src === 'drums'){
+            const pat = getDrumPattern(section.intensity);
+            on = (pat.kick.includes(stepInBar) && m.id === 'drums') ||
+                 (pat.snare.includes(stepInBar) && m.id === 'drums');
+          } else if (m.src === 'lead'){
+            // Mark melody events
+            const note = MELODY.find(n => n.bar === (section.startBar + bar) && n.step === stepInBar);
+            if (note){ on = true; vel = 0.9; }
+          } else {
+            on = (stepInBar === 0 && bar % 2 === 0) && instGain > 0;
+            vel = Math.max(0.3, instGain);
+          }
+        }
+        steps.push({ on, vel, pitch });
+      }
+      patterns[sc][m.id] = steps;
+    });
+  });
+
+  return {
+    name: 'Eternal Spiral of Us (Love Song)',
+    bpm: SONG.bpm, swing: 0, patternLength: 64,
+    currentScene: 'A', songMode: true, songChain: ['D','B','A','B','A','C','A','A'],
+    tracks: mapping.map(m => ({
+      id: m.id, label: m.label, instSpec: null, freq: null,
+      volume: 0.8, pan: 0, muted: false
+    })),
+    scenes: patterns,
+    created: Date.now(), version: '2.0',
+    starterNote: 'Eternal Spiral of Us — love song arrangement'
+  };
+}
+
+// ============================================================
+// ERROR
+// ============================================================
+function showError(msg){
+  errBox.style.display = 'block';
+  errBox.textContent = '⚠ ' + msg;
+  console.error('[LoveSong]', msg);
+}
+
+// ============================================================
+// EVENT WIRING & BOOT
+// ============================================================
+$('lsPlay').onclick = async () => {
+  try { await startPlayback(); }
+  catch(e){ showError(e.message); }
+};
+$('lsStop').onclick = () => stopPlayback();
+
+(async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    buildSections();
+    initVisualizer();
+    const totalBars = SONG.sections.reduce((m, s) => Math.max(m, s.startBar + s.length), 0);
+    const totalSec = Math.round(totalBars * SECONDS_PER_BAR);
+    const mm = Math.floor(totalSec / 60);
+    const ss = String(totalSec % 60).padStart(2, '0');
+    $('lsStatus').textContent = `Ready · ${SONG.bpm} BPM · ${mm}:${ss} · ${SONG.sections.length} sections`;
+  } catch(e){ showError(e.message); }
+})();
+
+})();
+</script>
+{% endblock %}

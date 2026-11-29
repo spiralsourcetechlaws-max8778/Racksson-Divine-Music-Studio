@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Login</title>
+<style>
+.lg-wrap{max-width:440px;margin:40px auto;padding:0 20px}
+.lg-card{background:linear-gradient(160deg,#14141e,#0a0a12);
+  border:1px solid #2a2a3a;border-radius:24px;padding:32px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.lg-card h1{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  text-align:center;margin:0 0 6px;font-size:1.6rem}
+.lg-card p.sub{text-align:center;color:#8a8478;margin:0 0 24px;font-size:.82rem}
+.lg-field{margin:14px 0}
+.lg-field label{display:block;color:#aaa;font-size:.78rem;margin-bottom:6px}
+.lg-field input{width:100%;background:#0a0a12;border:1px solid #2a2a3a;
+  color:#e6e1d5;border-radius:10px;padding:12px 14px;font-size:.92rem;
+  outline:none;transition:.15s}
+.lg-field input:focus{border-color:var(--gold)}
+.lg-btn{width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700;cursor:pointer;
+  font-size:.95rem;margin-top:8px;transition:.15s}
+.lg-btn:hover{filter:brightness(1.1)}
+.lg-btn:disabled{opacity:.5;cursor:not-allowed}
+.lg-toggle{text-align:center;margin-top:20px;color:#8a8478;font-size:.85rem}
+.lg-toggle a{color:var(--gold);cursor:pointer;text-decoration:underline}
+.lg-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:10px 14px;border-radius:10px;margin:14px 0;
+  font-family:monospace;font-size:.78rem;display:none}
+.lg-success{background:rgba(61,220,132,0.15);border:1px solid #3ddc84;
+  color:#3ddc84;padding:10px 14px;border-radius:10px;margin:14px 0;
+  font-family:monospace;font-size:.78rem;display:none}
+.lg-hint{color:#666;font-size:.72rem;margin-top:6px;font-style:italic}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lg-wrap">
+  <div class="lg-card">
+    <h1>∞ Orriphael</h1>
+    <p class="sub" id="lgSubtitle">Sign in to your studio</p>
+
+    <div id="lgError" class="lg-error"></div>
+    <div id="lgSuccess" class="lg-success"></div>
+
+    <div id="lgLoginForm">
+      <div class="lg-field">
+        <label for="lgUsername">Username</label>
+        <input type="text" id="lgUsername" placeholder="Your username" autocomplete="username">
+      </div>
+      <div class="lg-field">
+        <label for="lgPassword">Password</label>
+        <input type="password" id="lgPassword" placeholder="Your password" autocomplete="current-password">
+      </div>
+      <button class="lg-btn" id="lgLoginBtn">Sign In</button>
+      <div class="lg-toggle">
+        New to Orriphael? <a id="lgToRegister">Create account</a>
+      </div>
+    </div>
+
+    <div id="lgRegisterForm" style="display:none;">
+      <div class="lg-field">
+        <label for="lgRegUsername">Choose Username</label>
+        <input type="text" id="lgRegUsername" placeholder="Pick a unique username" autocomplete="username">
+        <div class="lg-hint">3-32 characters, letters/numbers/_/-</div>
+      </div>
+      <div class="lg-field">
+        <label for="lgRegEmail">Email (optional)</label>
+        <input type="email" id="lgRegEmail" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="lg-field">
+        <label for="lgRegPassword">Password</label>
+        <input type="password" id="lgRegPassword" placeholder="Min 8 characters" autocomplete="new-password">
+        <div class="lg-hint">At least 8 characters, with numbers recommended</div>
+      </div>
+      <div class="lg-field">
+        <label for="lgRegPassword2">Confirm Password</label>
+        <input type="password" id="lgRegPassword2" placeholder="Re-enter password" autocomplete="new-password">
+      </div>
+      <button class="lg-btn" id="lgRegisterBtn">Create Account</button>
+      <div class="lg-toggle">
+        Already have an account? <a id="lgToLogin">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+function showError(msg){
+  $('lgError').textContent = '⚠ ' + msg;
+  $('lgError').style.display = 'block';
+  $('lgSuccess').style.display = 'none';
+}
+function showSuccess(msg){
+  $('lgSuccess').textContent = '✅ ' + msg;
+  $('lgSuccess').style.display = 'block';
+  $('lgError').style.display = 'none';
+}
+function clearMessages(){
+  $('lgError').style.display = 'none';
+  $('lgSuccess').style.display = 'none';
+}
+
+// Toggle forms
+$('lgToRegister').onclick = () => {
+  $('lgLoginForm').style.display = 'none';
+  $('lgRegisterForm').style.display = 'block';
+  $('lgSubtitle').textContent = 'Create your Orriphael account';
+  clearMessages();
+};
+$('lgToLogin').onclick = () => {
+  $('lgRegisterForm').style.display = 'none';
+  $('lgLoginForm').style.display = 'block';
+  $('lgSubtitle').textContent = 'Sign in to your studio';
+  clearMessages();
+};
+
+// Login
+$('lgLoginBtn').onclick = async () => {
+  const username = $('lgUsername').value.trim();
+  const password = $('lgPassword').value;
+  if (!username || !password){ showError('Enter username and password'); return; }
+
+  const btn = $('lgLoginBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Signing in…';
+  clearMessages();
+
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await r.json();
+    if (r.ok){
+      showSuccess('Welcome back, ' + (data.username || username) + '!');
+      setTimeout(() => location.href = '/orriphael-dashboard', 600);
+    } else {
+      showError(data.error || 'Login failed');
+    }
+  } catch(e){
+    showError('Network error: ' + e.message);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Sign In';
+};
+
+// Register
+$('lgRegisterBtn').onclick = async () => {
+  const username = $('lgRegUsername').value.trim();
+  const email = $('lgRegEmail').value.trim();
+  const password = $('lgRegPassword').value;
+  const password2 = $('lgRegPassword2').value;
+
+  if (!username || !password){ showError('Fill in all required fields'); return; }
+  if (password.length < 8){ showError('Password must be at least 8 characters'); return; }
+  if (password !== password2){ showError('Passwords do not match'); return; }
+
+  const btn = $('lgRegisterBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Creating account…';
+  clearMessages();
+
+  try {
+    const r = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, email }),
+    });
+    const data = await r.json();
+    if (r.ok){
+      showSuccess('Account created! Signing you in…');
+      setTimeout(() => location.href = '/orriphael-dashboard', 600);
+    } else {
+      showError(data.error || 'Registration failed');
+    }
+  } catch(e){
+    showError('Network error: ' + e.message);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Create Account';
+};
+
+// Enter key
+['lgUsername', 'lgPassword'].forEach(id => {
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lgLoginBtn').click(); });
+});
+['lgRegUsername', 'lgRegEmail', 'lgRegPassword', 'lgRegPassword2'].forEach(id => {
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lgRegisterBtn').click(); });
+});
+
+// Check if already logged in
+(async () => {
+  try {
+    const r = await fetch('/api/me');
+    if (r.ok){
+      location.href = '/orriphael-dashboard';
+    }
+  } catch(e){}
+})();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,75 @@
+version: '3.9'
+
+services:
+  web:
+    build: .
+    container_name: orriphael-web
+    restart: unless-stopped
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY required}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET required}
+      - GUNICORN_WORKERS=4
+      - GUNICORN_THREADS=4
+    volumes:
+      - ./database.db:/app/database.db
+      - ./static/audio/uploads:/app/static/audio/uploads
+      - ./static/audio/samples:/app/static/audio/samples
+      - ./static/audio/recordings:/app/static/audio/recordings
+      - ./static/audio/references:/app/static/audio/references
+      - ./static/projects:/app/static/projects
+      - ./static/data:/app/static/data
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    networks:
+      - orriphael-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  nginx:
+    image: nginx:alpine
+    container_name: orriphael-nginx
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./static:/var/www/static:ro
+      - ./nginx-cache:/var/cache/nginx
+      - ./certbot/www:/var/www/certbot:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - orriphael-net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: orriphael-certbot
+    volumes:
+      - ./certbot/www:/var/www/certbot
+      - ./certbot/conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done;'"
+    networks:
+      - orriphael-net
+
+networks:
+  orriphael-net:
+    driver: bridge

@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "updated": "2026-10-04",
+  "packs": [
+    {
+      "slug": "divine-spiral",
+      "name": "Divine Eternal Spiral Source Cosmos",
+      "description": "Meditative chakra drone — 50 BPM, OM 136.1 Hz, Heart 639 Hz Fibonacci pulses",
+      "category": "meditation",
+      "bpm": 50,
+      "duration_seconds": 180,
+      "json_file": "divine-spiral.json",
+      "color": "#ff66cc",
+      "emoji": "🌸",
+      "page": "/orriphael-divine-spiral"
+    },
+    {
+      "slug": "eternal-spiral-love-song",
+      "name": "Eternal Spiral of Us",
+      "description": "Full love ballad — 72 BPM, C→D modulation, 10 sections, 4:07",
+      "category": "love-song",
+      "bpm": 72,
+      "duration_seconds": 247,
+      "json_file": "eternal-spiral-love-song.json",
+      "color": "#ff4d94",
+      "emoji": "💗",
+      "page": "/orriphael-love-song"
+    },
+    {
+      "slug": "starter-ambient",
+      "name": "Ambient Starter",
+      "description": "Gentle intro — pad + strings + soft bells at 60 BPM",
+      "category": "ambient",
+      "bpm": 60,
+      "duration_seconds": 120,
+      "json_file": "starter-ambient.json",
+      "color": "#7b8fff",
+      "emoji": "🌫️",
+      "page": "/studio_pro"
+    }
+  ]
+}

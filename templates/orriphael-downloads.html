@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+.dl-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.dl-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;padding:16px;margin-bottom:16px}
+.dl-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.dl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dl-btn{padding:10px 16px;border-radius:24px;background:#1e1e2c;border:1px solid #2a2a3a;
+  color:#e6e1d5;font-weight:600;cursor:pointer;transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.dl-btn:hover{border-color:var(--gold);color:var(--gold)}
+.dl-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);color:#0a0a0a;border:none;font-weight:700}
+.dl-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.dl-btn:disabled{opacity:.4;cursor:not-allowed}
+.dl-item{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:12px;padding:10px 14px;
+  margin:6px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dl-item:hover{border-color:var(--gold)}
+.dl-item .name{color:var(--gold);font-weight:600;flex:1;min-width:180px;font-size:.85rem;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-item .meta{color:#8a8478;font-size:.7rem;font-family:monospace}
+.dl-empty{color:#666;font-size:.85rem;padding:12px;text-align:center}
+.dl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.dl-tab{padding:10px 18px;border-radius:24px;background:#1e1e2c;border:1px solid #2a2a3a;
+  color:#aaa;cursor:pointer;font-size:.82rem;font-weight:600;min-height:44px}
+.dl-tab.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.dl-count{background:var(--gold);color:#000;font-size:.65rem;padding:2px 8px;border-radius:10px;
+  margin-left:6px;font-weight:700}
+.dl-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dl-wrap">
+  <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;margin:0 0 4px;">
+    💾 Downloads Center
+  </h1>
+  <p style="text-align:center;color:#aaa;margin:0 0 20px;">
+    Download every recording, take, sample, project, and session to local storage
+  </p>
+
+  <div id="dlError" class="dl-error" style="display:none;"></div>
+
+  <div class="dl-tabs">
+    <button class="dl-tab active" data-tab="local">📱 Local Takes <span class="dl-count" id="cntLocal">0</span></button>
+    <button class="dl-tab" data-tab="server">☁️ Server <span class="dl-count" id="cntServer">0</span></button>
+    <button class="dl-tab" data-tab="samples">🎵 Samples <span class="dl-count" id="cntSamples">0</span></button>
+    <button class="dl-tab" data-tab="projects">📂 Projects <span class="dl-count" id="cntProjects">0</span></button>
+    <button class="dl-tab" data-tab="sessions">💾 Sessions <span class="dl-count" id="cntSessions">0</span></button>
+    <button class="dl-tab" data-tab="starters">🌸 Starter Packs <span class="dl-count" id="cntStarters">0</span></button>
+    <button class="dl-tab" data-tab="bulk">⚡ Bulk</button>
+  </div>
+
+  <div id="tab-local" class="dl-tab-panel">
+    <div class="dl-panel">
+      <h3>📱 Local Takes (this device)</h3>
+      <div class="dl-actions">
+        <button class="dl-btn gold" id="dlLocalAll">⬇ Download All Local Takes</button>
+        <button class="dl-btn" id="dlLocalShare">📤 Share All</button>
+        <button class="dl-btn danger" id="dlLocalClear">🗑 Clear Local Storage</button>
+      </div>
+      <div id="dlLocalList"></div>
+    </div>
+  </div>
+
+  <div id="tab-server" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>☁️ Server Recordings</h3>
+      <div class="dl-actions">
+        <button class="dl-btn gold" id="dlServerAll">⬇ Download All as ZIP</button>
+        <button class="dl-btn" id="dlServerRefresh">🔄 Refresh List</button>
+      </div>
+      <div id="dlServerList"></div>
+    </div>
+  </div>
+
+  <div id="tab-samples" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>🎵 Samples</h3>
+      <div class="dl-actions">
+        <button class="dl-btn gold" id="dlSamplesAll">⬇ Download All as ZIP</button>
+        <button class="dl-btn" id="dlSamplesRefresh">🔄 Refresh List</button>
+      </div>
+      <div id="dlSamplesList"></div>
+    </div>
+  </div>
+
+  <div id="tab-projects" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>📂 Projects</h3>
+      <div class="dl-actions">
+        <button class="dl-btn gold" id="dlProjectsAll">⬇ Download All as ZIP</button>
+        <button class="dl-btn" id="dlProjectsRefresh">🔄 Refresh List</button>
+      </div>
+      <div id="dlProjectsList"></div>
+    </div>
+  </div>
+
+  <div id="tab-sessions" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>💾 Sessions</h3>
+      <div class="dl-actions">
+        <button class="dl-btn" id="dlSessionsRefresh">🔄 Refresh List</button>
+      </div>
+      <div id="dlSessionsList"></div>
+    </div>
+  </div>
+
+  <div id="tab-starters" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>🌸 Starter Packs</h3>
+      <div class="dl-actions">
+        <a class="dl-btn gold" href="/api/starter-packs/all/zip" download>📦 Download All as ZIP</a>
+        <a class="dl-btn" href="/orriphael-starter-packs">🌐 Browse Starter Packs</a>
+        <button class="dl-btn" id="dlStartersRefresh">🔄 Refresh</button>
+      </div>
+      <div id="dlStartersList"></div>
+    </div>
+  </div>
+
+  <div id="tab-bulk" class="dl-tab-panel" style="display:none;">
+    <div class="dl-panel">
+      <h3>⚡ Bulk Operations</h3>
+      <p style="color:#aaa;font-size:.85rem;">Download everything at once as ZIP archives.</p>
+      <div class="dl-actions">
+        <a class="dl-btn gold" href="/api/download-all-recordings" download>📦 All Recordings</a>
+        <a class="dl-btn gold" href="/api/download-all-samples" download>📦 All Samples</a>
+        <a class="dl-btn gold" href="/api/download-all-projects" download>📦 All Projects</a>
+      </div>
+      <hr style="border:none;border-top:1px solid #2a2a3a;margin:16px 0;">
+      <h3>📊 Server Storage Info</h3>
+      <div id="dlStats" style="font-family:monospace;font-size:.85rem;color:#8a8478;"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('dlError');
+
+function showError(msg){
+  errBox.style.display = 'block';
+  errBox.textContent = '⚠ ' + msg;
+  console.error('[Downloads]', msg);
+}
+function fmtSize(n){
+  if (n == null || isNaN(n)) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+function fmtDur(s){
+  if (s == null || isNaN(s)) return '—';
+  const m = Math.floor(s/60), ss = Math.floor(s%60);
+  return m + ':' + String(ss).padStart(2, '0');
+}
+function toast(msg){
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#14141e;' +
+    'border:1px solid #d4af37;color:#e6e1d5;padding:10px 16px;border-radius:12px;' +
+    'font-size:.85rem;z-index:9999;transition:opacity .3s';
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 2200);
+}
+
+document.querySelectorAll('.dl-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.dl-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.dl-tab-panel').forEach(p => p.style.display='none');
+    tab.classList.add('active');
+    $('tab-' + tab.dataset.tab).style.display = 'block';
+    if (tab.dataset.tab === 'bulk') loadStats();
+    if (tab.dataset.tab === 'starters') loadStarters();
+  };
+});
+
+async function loadServer(){
+  try {
+    const r = await fetch('/api/recordings');
+    const data = await r.json();
+    const files = data.recordings || [];
+    const list = $('dlServerList');
+    $('cntServer').textContent = files.length;
+    if (!files.length){ list.innerHTML = '<div class="dl-empty">No server recordings yet.</div>'; return; }
+    list.innerHTML = '';
+    files.forEach(fn => {
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      item.innerHTML = `
+        <span class="name">🎧 ${fn}</span>
+        <span class="meta">${fn.split('.').pop().toUpperCase()}</span>
+        <a class="dl-btn" href="/api/download-recording/${encodeURIComponent(fn)}" download>⬇</a>
+        <button class="dl-btn danger" data-del="${encodeURIComponent(fn)}">🗑</button>`;
+      item.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('Delete ' + fn + '?')) return;
+        await fetch('/api/recordings/' + encodeURIComponent(fn), {method:'DELETE'});
+        toast('Deleted'); loadServer();
+      };
+      list.appendChild(item);
+    });
+  } catch(e){ showError('Server: ' + e.message); }
+}
+
+async function loadSamples(){
+  try {
+    const r = await fetch('/api/samples');
+    const data = await r.json();
+    const files = data.samples || [];
+    const list = $('dlSamplesList');
+    $('cntSamples').textContent = files.length;
+    if (!files.length){ list.innerHTML = '<div class="dl-empty">No samples uploaded yet.</div>'; return; }
+    list.innerHTML = '';
+    files.forEach(fn => {
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      item.innerHTML = `
+        <span class="name">🎵 ${fn}</span>
+        <a class="dl-btn" href="/api/download-sample/${encodeURIComponent(fn)}" download>⬇</a>
+        <button class="dl-btn danger" data-del="${encodeURIComponent(fn)}">🗑</button>`;
+      item.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('Delete ' + fn + '?')) return;
+        await fetch('/api/samples/' + encodeURIComponent(fn), {method:'DELETE'});
+        toast('Deleted'); loadSamples();
+      };
+      list.appendChild(item);
+    });
+  } catch(e){ showError('Samples: ' + e.message); }
+}
+
+async function loadProjects(){
+  try {
+    const r = await fetch('/api/projects');
+    const data = await r.json();
+    const files = data.files || [];
+    const db = data.db || [];
+    const list = $('dlProjectsList');
+    $('cntProjects').textContent = files.length + db.length;
+    if (!files.length && !db.length){
+      list.innerHTML = '<div class="dl-empty">No projects saved yet.</div>'; return;
+    }
+    list.innerHTML = '';
+    db.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      const date = (p.created_at || '').slice(0, 19);
+      item.innerHTML = `
+        <span class="name">📄 ${p.name}</span>
+        <span class="meta">${date} · ${p.bpm || '—'} BPM · ${p.track_count || 0} tracks</span>
+        <a class="dl-btn" href="/api/download-project/${p.id}" download>⬇</a>
+        <button class="dl-btn danger" data-del="${p.id}">🗑</button>`;
+      item.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('Delete project?')) return;
+        await fetch('/api/projects/' + p.id, {method:'DELETE'});
+        toast('Deleted'); loadProjects();
+      };
+      list.appendChild(item);
+    });
+    files.forEach(f => {
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      item.innerHTML = `
+        <span class="name">💾 ${f.filename}</span>
+        <span class="meta">${fmtSize(f.size)}</span>
+        <a class="dl-btn" href="/api/download-project-file/${encodeURIComponent(f.filename)}" download>⬇</a>`;
+      list.appendChild(item);
+    });
+  } catch(e){ showError('Projects: ' + e.message); }
+}
+
+async function loadSessions(){
+  try {
+    const r = await fetch('/api/sessions');
+    const data = await r.json();
+    const sessions = data.sessions || [];
+    const list = $('dlSessionsList');
+    $('cntSessions').textContent = sessions.length;
+    if (!sessions.length){ list.innerHTML = '<div class="dl-empty">No sessions saved yet.</div>'; return; }
+    list.innerHTML = '';
+    sessions.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      item.innerHTML = `
+        <span class="name">💾 ${s.name}</span>
+        <span class="meta">v${s.version || '1.0'}</span>
+        <a class="dl-btn" href="/api/download-session/${s.id}" download>⬇</a>
+        <button class="dl-btn danger" data-del="${s.id}">🗑</button>`;
+      item.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('Delete session?')) return;
+        await fetch('/api/sessions/' + s.id, {method:'DELETE'});
+        toast('Deleted'); loadSessions();
+      };
+      list.appendChild(item);
+    });
+  } catch(e){ showError('Sessions: ' + e.message); }
+}
+
+async function loadLocal(){
+  const list = $('dlLocalList');
+  if (!window.TakeStore){
+    list.innerHTML = '<div class="dl-empty">Local take store not available.</div>';
+    return;
+  }
+  try {
+    const takes = await TakeStore.list();
+    takes.sort((a,b) => b.created - a.created);
+    $('cntLocal').textContent = takes.length;
+    if (!takes.length){
+      list.innerHTML = '<div class="dl-empty">No local takes yet.</div>'; return;
+    }
+    list.innerHTML = '';
+    for (const t of takes){
+      const item = document.createElement('div');
+      item.className = 'dl-item';
+      const date = new Date(t.created).toLocaleString();
+      item.innerHTML = `
+        <span class="name">🎧 ${t.name}</span>
+        <span class="meta">${t.instrument} · ${fmtDur(t.duration)} · ${fmtSize(t.blob.size)}</span>
+        <button class="dl-btn" data-dl="${t.id}">⬇ Download</button>
+        <button class="dl-btn" data-share="${t.id}">📤</button>
+        <button class="dl-btn danger" data-del="${t.id}">🗑</button>`;
+      item.querySelector('[data-dl]').onclick = () => downloadTake(t);
+      item.querySelector('[data-share]').onclick = () => shareTake(t);
+      item.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('Delete take?')) return;
+        await TakeStore.remove(t.id);
+        TakeStore.invalidate(t.id);
+        toast('Deleted'); loadLocal();
+      };
+      list.appendChild(item);
+    }
+  } catch(e){ showError('Local: ' + e.message); }
+}
+
+function extFromMime(m){
+  if (!m) return 'webm';
+  if (m.includes('webm')) return 'webm';
+  if (m.includes('ogg'))  return 'ogg';
+  if (m.includes('mp4'))  return 'm4a';
+  if (m.includes('wav'))  return 'wav';
+  if (m.includes('mp3'))  return 'mp3';
+  return 'webm';
+}
+
+function downloadTake(t){
+  try {
+    const url = URL.createObjectURL(t.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${t.name.replace(/[^a-z0-9]/gi,'_').slice(0,60)}.${extFromMime(t.mime)}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    toast('Downloading: ' + a.download);
+  } catch(e){ showError('Download: ' + e.message); }
+}
+
+async function shareTake(t){
+  try {
+    const file = new File([t.blob], `${t.name}.${extFromMime(t.mime)}`, { type: t.mime || 'audio/webm' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      await navigator.share({ files: [file], title: t.name });
+    } else if (navigator.share){
+      await navigator.share({ title: t.name, text: 'Orriphael recording' });
+    } else toast('Share not supported');
+  } catch(e){ /* user cancelled */ }
+}
+
+$('dlLocalAll').onclick = async () => {
+  const takes = await TakeStore.list();
+  if (!takes.length){ toast('No takes'); return; }
+  toast(`Downloading ${takes.length}...`);
+  for (const t of takes){
+    await new Promise(r => setTimeout(r, 500));
+    downloadTake(t);
+  }
+};
+$('dlLocalShare').onclick = async () => {
+  const takes = await TakeStore.list();
+  if (!takes.length){ toast('No takes'); return; }
+  const files = takes.slice(0, 10).map(t =>
+    new File([t.blob], `${t.name}.${extFromMime(t.mime)}`, { type: t.mime || 'audio/webm' }));
+  if (navigator.canShare && navigator.canShare({ files })){
+    try { await navigator.share({ files, title: 'Orriphael takes' }); } catch(e){}
+  } else toast('Share not supported');
+};
+$('dlLocalClear').onclick = async () => {
+  if (!confirm('Delete ALL local takes?')) return;
+  if (!confirm('Are you sure?')) return;
+  await TakeStore.clear();
+  TakeStore._bufCache.clear();
+  toast('Cleared'); loadLocal();
+};
+
+$('dlServerAll').onclick = () => { window.location.href = '/api/download-all-recordings'; };
+$('dlSamplesAll').onclick = () => { window.location.href = '/api/download-all-samples'; };
+$('dlProjectsAll').onclick = () => { window.location.href = '/api/download-all-projects'; };
+
+$('dlServerRefresh').onclick = loadServer;
+$('dlSamplesRefresh').onclick = loadSamples;
+$('dlProjectsRefresh').onclick = loadProjects;
+$('dlSessionsRefresh').onclick = loadSessions;
+
+async function loadStats(){
+  try {
+    const r = await fetch('/api/stats');
+    const s = await r.json();
+    $('dlStats').innerHTML =
+      `Recordings: ${s.recordings}<br>` +
+      `Projects:   ${s.projects}<br>` +
+      `Sessions:   ${s.sessions}<br>` +
+      `Samples:    ${s.samples}<br>` +
+      `DB size:    ${fmtSize(s.db_size_bytes)}`;
+  } catch(e){ $('dlStats').textContent = 'Unavailable'; }
+}
+
+loadLocal();
+loadServer();
+loadSamples();
+loadProjects();
+loadSessions();
+
+window.addEventListener('orriphael:take-added', loadLocal);
+window.addEventListener('focus', loadLocal);
+})();
+</script>
+{% endblock %}

@@ -1,284 +1,381 @@
 {% extends "base.html" %}
 {% block head %}
+<title>Orriphael · Arranger V2</title>
 <style>
-.ar-wrap{max-width:1200px;margin:0 auto;padding:16px}
-.ar-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+.ar-wrap{max-width:1300px;margin:0 auto;padding:16px}
+.ar-hero{text-align:center;padding:16px 0}
+.ar-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.ar-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.ar-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.ar-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
   background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
-  padding:12px 16px;margin-bottom:14px}
-.ar-toolbar button{padding:8px 16px;border-radius:24px;background:#1e1e2c;
-  border:1px solid #2a2a3a;color:#e6e1d5;cursor:pointer;font-size:.85rem}
-.ar-toolbar button:hover{border-color:var(--gold);color:var(--gold)}
-.ar-toolbar button.gold{background:var(--gold);color:#000;font-weight:600;border-color:var(--gold)}
-.ar-lib{max-height:180px;overflow-y:auto;background:#0f0f1a;
+  padding:12px 16px;margin:16px 0}
+.ar-btn{padding:8px 16px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  font-size:.8rem;min-height:38px;transition:.15s}
+.ar-btn:hover{border-color:var(--gold);color:var(--gold)}
+.ar-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.ar-btn:disabled{opacity:.4;cursor:not-allowed}
+.ar-lib{max-height:160px;overflow-y:auto;background:#0f0f1a;
   border:1px solid #2a2a3a;border-radius:12px;padding:8px;margin-bottom:14px}
 .ar-lib-item{padding:8px 12px;border-radius:8px;cursor:pointer;
-  color:#c8c1b2;font-size:.85rem;border:1px solid transparent}
+  color:#c8c1b2;font-size:.82rem;border:1px solid transparent}
 .ar-lib-item:hover{background:#1a1a28;border-color:#2a2a3a}
 .ar-lib-item.selected{background:rgba(212,175,55,0.2);border-color:var(--gold);color:var(--gold)}
-.ar-tracks{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:14px;padding:10px;overflow-x:auto}
-.ar-track{display:flex;align-items:stretch;gap:6px;margin-bottom:8px;min-height:60px}
-.ar-track-label{width:130px;flex-shrink:0;background:#181824;border-radius:8px;
+.ar-tracks{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:14px;
+  padding:10px;overflow-x:auto}
+.ar-track{display:flex;align-items:stretch;gap:6px;margin-bottom:8px;min-height:70px}
+.ar-track-label{width:150px;flex-shrink:0;background:#181824;border-radius:8px;
   padding:8px;color:var(--gold);font-size:.75rem;display:flex;
   flex-direction:column;justify-content:center;gap:4px}
 .ar-track-label input[type=text]{width:100%;padding:2px 6px;background:#0a0a12;
-  border:1px solid #2a2a3a;color:#e6e1d5;border-radius:4px;font-size:.75rem}
+  border:1px solid #2a2a3a;color:#e6e1d5;border-radius:4px;font-size:.72rem}
 .ar-track-label input[type=range]{width:100%}
 .ar-track-label .del{background:transparent;border:none;color:#ff5a5a;
-  cursor:pointer;font-size:.65rem;text-align:right;padding:0}
+  cursor:pointer;font-size:.6rem;text-align:right;padding:0}
 .ar-lane{position:relative;background:#0a0a12;border:1px solid #2a2a3a;
-  border-radius:8px;flex:1;min-width:800px;height:60px;overflow:hidden;cursor:crosshair}
-.ar-clip{position:absolute;top:4px;height:52px;
+  border-radius:8px;flex:1;min-width:900px;height:70px;overflow:hidden;cursor:crosshair}
+.ar-clip{position:absolute;top:6px;height:58px;
   background:linear-gradient(180deg,#2a1f0e,#1a1308);border:1px solid var(--gold);
   border-radius:6px;color:var(--gold);font-size:.7rem;padding:4px 6px;
-  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:move;user-select:none}
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  cursor:move;user-select:none;display:flex;flex-direction:column;justify-content:space-between}
 .ar-clip:hover{background:linear-gradient(180deg,#3a2c12,#241a0c)}
 .ar-clip .del{position:absolute;top:2px;right:4px;color:#ff5a5a;cursor:pointer;font-weight:bold}
-.ar-playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a;pointer-events:none}
-.ar-ruler{display:flex;margin-left:136px;margin-bottom:6px}
-.ar-ruler div{flex:0 0 100px;font-size:.65rem;color:#8a8478;
+.ar-clip .fade-handle{position:absolute;top:0;bottom:0;width:6px;
+  background:rgba(255,217,102,0.4);cursor:ew-resize;z-index:2}
+.ar-clip .fade-in{left:0;border-top-left-radius:6px;border-bottom-left-radius:6px}
+.ar-clip .fade-out{right:0;border-top-right-radius:6px;border-bottom-right-radius:6px}
+.ar-clip .fade-indicator{position:absolute;top:0;bottom:0;background:rgba(255,90,90,0.3);pointer-events:none}
+.ar-playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a;pointer-events:none;z-index:10}
+.ar-ruler{display:flex;margin-left:156px;margin-bottom:6px}
+.ar-ruler div{flex:0 0 60px;font-size:.62rem;color:#8a8478;
   font-family:monospace;padding:2px 0 2px 4px;border-left:1px solid #2a2a3a}
-.ar-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
-  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
-.ar-hint{text-align:center;color:#666;font-size:.8rem;padding:20px}
+.ar-empty{color:#666;font-size:.8rem;padding:20px;text-align:center}
+.ar-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+  margin-top:12px;background:#0a0a12;padding:12px;
+  border-radius:12px;border:1px solid #2a2a3a}
+.ar-stat{text-align:center}
+.ar-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:1.1rem}
+.ar-stat .lbl{color:#666;font-size:.65rem;text-transform:uppercase;margin-top:2px}
 </style>
 {% endblock %}
+
 {% block content %}
 <div class="ar-wrap">
-  <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;">🎼 Arranger</h1>
-  <p style="text-align:center;color:#aaa;">Layer takes into tracks · compose the full song · export WAV</p>
+  <div class="ar-hero">
+    <h1>🎼 Arranger V2</h1>
+    <p>Multi-track timeline · clip fades · crossfades · export</p>
+  </div>
 
   <div id="arError" class="ar-error" style="display:none;"></div>
-  <div id="arLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
 
-  <div id="arMain" style="display:none;">
-    <div class="ar-toolbar">
-      <button class="gold" id="arPlay">▶ Play</button>
-      <button id="arStop">⏹ Stop</button>
-      <span style="font-family:monospace;color:var(--gold);" id="arTime">0.00s / 0.00s</span>
-      <button id="arAddTrack">+ Add Track</button>
-      <button id="arExport" class="gold">⬇ Export WAV</button>
-      <button id="arSave">💾 Save Arrangement</button>
-      <label class="btn" style="cursor:pointer;padding:8px 16px;border-radius:24px;margin:0;">📂 Load<input type="file" id="arLoad" accept=".json" style="display:none;"></label>
-      <button id="arClear" style="margin-left:auto;color:#ff5a5a;">🗑 Clear All</button>
-    </div>
+  <div class="ar-toolbar">
+    <button class="ar-btn gold" id="arPlay">▶ Play</button>
+    <button class="ar-btn" id="arStop">⏹ Stop</button>
+    <button class="ar-btn" id="arAddTrack">+ Add Track</button>
+    <button class="ar-btn" id="arExport">⬇ Export WAV</button>
+    <button class="ar-btn" id="arSave">💾 Save</button>
+    <label class="ar-btn" style="cursor:pointer;margin:0;">📂 Load<input type="file" id="arLoad" accept=".json" style="display:none;"></label>
+    <button class="ar-btn" id="arClear" style="margin-left:auto;color:#ff5a5a;">🗑 Clear</button>
+    <span style="color:#8a8478;font-family:monospace;font-size:.8rem;" id="arTime">0.00 / 0.00 s</span>
+  </div>
 
-    <h3 style="color:var(--gold);">📼 Take Library
-      <span style="font-size:.75rem;color:#8a8478;font-weight:normal;">(click a take, then click a track lane to place it)</span>
-    </h3>
-    <div class="ar-lib" id="arLib"></div>
+  <h3 style="color:var(--gold);font-family:'Cinzel Decorative',serif;font-size:.95rem;margin:16px 0 8px;">
+    📼 Take Library — click a take, then click a lane
+  </h3>
+  <div class="ar-lib" id="arLib"></div>
 
-    <div class="ar-tracks" id="arTracks"></div>
+  <div class="ar-tracks" id="arTracks"></div>
 
-    <div class="ar-hint">💡 Click a take to select it, then click a track lane to place it. Drag clips to move them.</div>
+  <div class="ar-stats">
+    <div class="ar-stat"><div class="num" id="arTrackCount">0</div><div class="lbl">Tracks</div></div>
+    <div class="ar-stat"><div class="num" id="arClipCount">0</div><div class="lbl">Clips</div></div>
+    <div class="ar-stat"><div class="num" id="arDuration">0</div><div class="lbl">Duration (s)</div></div>
+    <div class="ar-stat"><div class="num" id="arBpm">90</div><div class="lbl">BPM</div></div>
   </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-arranger-v2.js') }}"></script>
 <script>
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
+let arranger = null;
+let selectedTake = null;
 const takeNames = new Map();
-
-function fail(msg){
-  $('arError').style.display = 'block';
-  $('arError').textContent = '⚠ ' + msg;
-  $('arLoading').style.display = 'none';
-}
+const takeDurations = {};
 
 async function boot(){
   try {
-    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
-    if (!window.OrriphaelArranger) throw new Error('orriphael-arranger.js not loaded');
-    if (!window.TakeStore) throw new Error('orriphael-takes.js not loaded');
-    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
-    else await window.Orriphael.init();
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelArrangerV2) throw new Error('Arranger V2 not loaded');
+    if (!window.TakeStore) throw new Error('Take store not loaded');
 
-    const A = OrriphaelArranger;
-    let selectedTake = null;
-    const takeDurations = {};
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    arranger = new OrriphaelArrangerV2();
 
-    if (!A.tracks.length) {
-      ['Drums','Bass','Strings','Lead','Pad','Vocal'].forEach(n => A.addTrack(n));
-    }
-
-    async function loadLibrary(){
-      const list = await TakeStore.list();
-      list.sort((a, b) => b.created - a.created);
-      const c = $('arLib');
-      c.innerHTML = '';
-      if (!list.length) {
-        c.innerHTML = '<div class="ar-hint">No takes yet. <a href="/orriphael-recorder" style="color:var(--gold);">Record one →</a></div>';
-        return;
-      }
-      for (const t of list) {
-        takeNames.set(t.id, t.name);
-        const buf = await TakeStore.toBuffer(t.id);
-        takeDurations[t.id] = buf ? buf.duration : t.duration;
-        const el = document.createElement('div');
-        el.className = 'ar-lib-item' + (selectedTake === t.id ? ' selected' : '');
-        el.innerHTML = `${t.name} <span style="color:#8a8478;font-size:.7rem;">${t.instrument} · ${takeDurations[t.id].toFixed(1)}s</span>`;
-        el.onclick = () => {
-          selectedTake = t.id;
-          document.querySelectorAll('.ar-lib-item').forEach(x => x.classList.remove('selected'));
-          el.classList.add('selected');
-        };
-        c.appendChild(el);
-      }
-    }
-
-    function renderTracks(){
-      const c = $('arTracks');
-      c.innerHTML = '';
-      A.computeDuration();
-
-      const ruler = document.createElement('div');
-      ruler.className = 'ar-ruler';
-      for (let i = 0; i < Math.ceil(A.durationSec / 2); i++){
-        const d = document.createElement('div');
-        d.textContent = (i * 2) + 's';
-        ruler.appendChild(d);
-      }
-      c.appendChild(ruler);
-
-      A.tracks.forEach(track => {
-        const row = document.createElement('div');
-        row.className = 'ar-track';
-
-        const label = document.createElement('div');
-        label.className = 'ar-track-label';
-        const nameInput = document.createElement('input');
-        nameInput.type = 'text';
-        nameInput.value = track.name;
-        nameInput.onchange = () => { track.name = nameInput.value; };
-        const vol = document.createElement('input');
-        vol.type = 'range'; vol.min = '0'; vol.max = '1'; vol.step = '0.01';
-        vol.value = String(track.gain);
-        vol.oninput = () => { track.gain = parseFloat(vol.value); };
-        const del = document.createElement('button');
-        del.className = 'del'; del.textContent = '🗑 remove';
-        del.onclick = () => { A.removeTrack(track.id); renderTracks(); };
-        label.appendChild(nameInput);
-        label.appendChild(vol);
-        label.appendChild(del);
-        row.appendChild(label);
-
-        const lane = document.createElement('div');
-        lane.className = 'ar-lane';
-        lane.dataset.track = track.id;
-        lane.style.width = (A.durationSec * 60) + 'px';
-
-        lane.addEventListener('click', e => {
-          if (!selectedTake) return;
-          if (e.target.closest('.ar-clip')) return;
-          const rect = lane.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const startSec = Math.max(0, x / 60);
-          const dur = takeDurations[selectedTake] || 2;
-          A.addClip(track.id, { takeId: selectedTake, startSec, offsetSec: 0, durationSec: dur, gain: 1 });
-          renderTracks();
-        });
-
-        track.clips.forEach((clip, i) => {
-          const el = document.createElement('div');
-          el.className = 'ar-clip';
-          el.style.left = (clip.startSec * 60) + 'px';
-          el.style.width = Math.max(20, clip.durationSec * 60) + 'px';
-          el.innerHTML = `${takeNames.get(clip.takeId) || 'clip'} <span style="font-size:.65rem;color:#8a8478;">${clip.durationSec.toFixed(1)}s</span>
-                          <span class="del">×</span>`;
-          el.querySelector('.del').onclick = ev => {
-            ev.stopPropagation();
-            A.removeClip(track.id, i);
-            renderTracks();
-          };
-          let dragging = false, dx0 = 0, start0 = 0;
-          el.addEventListener('mousedown', ev => {
-            if (ev.target.classList.contains('del')) return;
-            dragging = true; dx0 = ev.clientX; start0 = clip.startSec;
-            ev.preventDefault();
-          });
-          document.addEventListener('mousemove', ev => {
-            if (!dragging) return;
-            const dx = ev.clientX - dx0;
-            clip.startSec = Math.max(0, start0 + dx / 60);
-            el.style.left = (clip.startSec * 60) + 'px';
-          });
-          document.addEventListener('mouseup', () => { dragging = false; });
-          lane.appendChild(el);
-        });
-
-        const ph = document.createElement('div');
-        ph.className = 'ar-playhead';
-        ph.style.left = '0px';
-        ph.dataset.playhead = '1';
-        lane.appendChild(ph);
-
-        row.appendChild(lane);
-        c.appendChild(row);
-      });
-    }
-
-    $('arPlay').onclick = () => { A.computeDuration(); A.play(); };
-    $('arStop').onclick = () => A.stop();
-    $('arAddTrack').onclick = () => { A.addTrack(); renderTracks(); };
-    $('arClear').onclick = () => {
-      if (!confirm('Clear all tracks and clips?')) return;
-      A.tracks = [];
-      ['Drums','Bass','Strings','Lead','Pad','Vocal'].forEach(n => A.addTrack(n));
-      renderTracks();
-    };
-
-    $('arExport').onclick = async () => {
-      if (!A.tracks.some(t => t.clips.length)) { alert('Add clips first.'); return; }
-      $('arExport').textContent = '⏳ Rendering…';
-      try {
-        const blob = await A.renderWAV();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `orriphael_song_${Date.now()}.wav`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-      } catch(e){ alert('Export failed: ' + e.message); }
-      $('arExport').textContent = '⬇ Export WAV';
-    };
-
-    $('arSave').onclick = () => {
-      const blob = new Blob([A.serialize()], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `orriphael_arrangement_${Date.now()}.json`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    };
-    $('arLoad').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      const text = await f.text();
-      await A.loadFromJSON(text);
-      renderTracks();
-      e.target.value = '';
-    };
-
-    A.onPlayhead = pos => {
-      $('arTime').textContent = pos.toFixed(2) + 's / ' + A.durationSec.toFixed(2) + 's';
-      document.querySelectorAll('[data-playhead]').forEach(ph => {
-        ph.style.left = (pos * 60) + 'px';
-      });
-    };
-
-    window.addEventListener('orriphael:take-added', async () => {
-      await loadLibrary();
-    });
+    // Default tracks
+    ['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal'].forEach(n => arranger.addTrack(n));
 
     await loadLibrary();
     renderTracks();
-
-    $('arLoading').style.display = 'none';
-    $('arMain').style.display = 'block';
-  } catch (err) { fail(err.message); }
+    wireToolbar();
+    $('arBpm').textContent = window.Orriphael.bpm || 90;
+  } catch(e){
+    showError(e.message);
+  }
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-else boot();
+function showError(msg){
+  $('arError').style.display = 'block';
+  $('arError').textContent = '⚠ ' + msg;
+}
+
+async function loadLibrary(){
+  const takes = await TakeStore.list();
+  takes.sort((a, b) => b.created - a.created);
+  const lib = $('arLib');
+  lib.innerHTML = '';
+  if (!takes.length){
+    lib.innerHTML = '<div class="ar-empty">No takes yet. <a href="/orriphael-recorder" style="color:var(--gold);">Record one →</a></div>';
+    return;
+  }
+  for (const t of takes){
+    takeNames.set(t.id, t.name);
+    const buf = await TakeStore.toBuffer(t.id);
+    takeDurations[t.id] = buf ? buf.duration : t.duration;
+    const el = document.createElement('div');
+    el.className = 'ar-lib-item' + (selectedTake === t.id ? ' selected' : '');
+    el.innerHTML = `🎵 ${t.name} <span style="color:#8a8478;font-size:.7rem;">${t.instrument} · ${takeDurations[t.id].toFixed(1)}s</span>`;
+    el.onclick = () => {
+      selectedTake = t.id;
+      document.querySelectorAll('.ar-lib-item').forEach(x => x.classList.remove('selected'));
+      el.classList.add('selected');
+    };
+    lib.appendChild(el);
+  }
+}
+
+function renderTracks(){
+  const c = $('arTracks');
+  c.innerHTML = '';
+  arranger.computeDuration();
+  $('arTrackCount').textContent = arranger.tracks.length;
+
+  let totalClips = 0;
+  arranger.tracks.forEach(t => totalClips += t.clips.length);
+  $('arClipCount').textContent = totalClips;
+  $('arDuration').textContent = arranger.durationSec.toFixed(0);
+
+  // Ruler
+  const ruler = document.createElement('div');
+  ruler.className = 'ar-ruler';
+  for (let i = 0; i < Math.ceil(arranger.durationSec); i++){
+    const d = document.createElement('div');
+    d.textContent = i + 's';
+    ruler.appendChild(d);
+  }
+  c.appendChild(ruler);
+
+  const PX_PER_SEC = 60;
+
+  arranger.tracks.forEach(track => {
+    const row = document.createElement('div');
+    row.className = 'ar-track';
+
+    // Label column
+    const label = document.createElement('div');
+    label.className = 'ar-track-label';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.value = track.name;
+    nameInput.onchange = () => { track.name = nameInput.value; };
+    const vol = document.createElement('input');
+    vol.type = 'range'; vol.min = '0'; vol.max = '1'; vol.step = '0.01';
+    vol.value = track.gain;
+    vol.oninput = () => { track.gain = parseFloat(vol.value); };
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '🗑 remove';
+    del.onclick = () => { arranger.removeTrack(track.id); renderTracks(); };
+    label.appendChild(nameInput);
+    label.appendChild(vol);
+    label.appendChild(del);
+    row.appendChild(label);
+
+    // Lane
+    const lane = document.createElement('div');
+    lane.className = 'ar-lane';
+    lane.dataset.track = track.id;
+    lane.style.width = (arranger.durationSec * PX_PER_SEC) + 'px';
+
+    lane.addEventListener('click', (e) => {
+      if (!selectedTake) return;
+      if (e.target.closest('.ar-clip')) return;
+      const rect = lane.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const startSec = Math.max(0, x / PX_PER_SEC);
+      const dur = takeDurations[selectedTake] || 2;
+      arranger.addClip(track.id, {
+        takeId: selectedTake,
+        startSec,
+        offsetSec: 0,
+        durationSec: dur,
+        fadeInSec: 0,
+        fadeOutSec: 0,
+        gain: 1,
+      });
+      renderTracks();
+    });
+
+    // Clips
+    track.clips.forEach((clip, i) => {
+      const el = document.createElement('div');
+      el.className = 'ar-clip';
+      el.style.left = (clip.startSec * PX_PER_SEC) + 'px';
+      el.style.width = Math.max(20, clip.durationSec * PX_PER_SEC) + 'px';
+      el.innerHTML = `
+        <div>
+          <span>${takeNames.get(clip.takeId) || 'clip'}</span>
+          <span style="font-size:.62rem;color:#8a8478;">${clip.durationSec.toFixed(1)}s</span>
+        </div>
+        <div class="fade-handle fade-in" data-fade="in" data-idx="${i}"></div>
+        <div class="fade-handle fade-out" data-fade="out" data-idx="${i}"></div>
+        ${clip.fadeInSec > 0 ? `<div class="fade-indicator" style="left:0;width:${clip.fadeInSec * PX_PER_SEC}px;border-radius:6px 0 0 6px;"></div>` : ''}
+        ${clip.fadeOutSec > 0 ? `<div class="fade-indicator" style="right:0;width:${clip.fadeOutSec * PX_PER_SEC}px;border-radius:0 6px 6px 0;"></div>` : ''}
+        <span class="del">×</span>
+      `;
+
+      el.querySelector('.del').onclick = (ev) => {
+        ev.stopPropagation();
+        arranger.removeClip(track.id, i);
+        renderTracks();
+      };
+
+      // Fade handle drag
+      el.querySelectorAll('.fade-handle').forEach(handle => {
+        handle.addEventListener('mousedown', (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+          const fadeType = handle.dataset.fade;
+          const rect = el.getBoundingClientRect();
+          const onMove = (moveEv) => {
+            if (fadeType === 'in'){
+              const fadeIn = Math.max(0, Math.min(clip.durationSec, (moveEv.clientX - rect.left) / PX_PER_SEC));
+              clip.fadeInSec = fadeIn;
+            } else {
+              const fadeOut = Math.max(0, Math.min(clip.durationSec, (rect.right - moveEv.clientX) / PX_PER_SEC));
+              clip.fadeOutSec = fadeOut;
+            }
+            renderTracks();
+          };
+          const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+          };
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+      });
+
+      // Drag to move
+      let dragging = false, dx0 = 0, start0 = 0;
+      el.addEventListener('mousedown', (ev) => {
+        if (ev.target.classList.contains('del') || ev.target.classList.contains('fade-handle')) return;
+        dragging = true; dx0 = ev.clientX; start0 = clip.startSec;
+        ev.preventDefault();
+      });
+      document.addEventListener('mousemove', (ev) => {
+        if (!dragging) return;
+        const dx = ev.clientX - dx0;
+        clip.startSec = Math.max(0, start0 + dx / PX_PER_SEC);
+        el.style.left = (clip.startSec * PX_PER_SEC) + 'px';
+      });
+      document.addEventListener('mouseup', () => { dragging = false; });
+
+      lane.appendChild(el);
+    });
+
+    // Playhead
+    const ph = document.createElement('div');
+    ph.className = 'ar-playhead';
+    ph.style.left = '0px';
+    ph.dataset.playhead = '1';
+    lane.appendChild(ph);
+
+    row.appendChild(lane);
+    c.appendChild(row);
+  });
+
+  // Playhead updater
+  arranger.onPlayhead = (pos) => {
+    $('arTime').textContent = pos.toFixed(2) + ' / ' + arranger.durationSec.toFixed(2) + ' s';
+    document.querySelectorAll('[data-playhead]').forEach(ph => {
+      ph.style.left = (pos * PX_PER_SEC) + 'px';
+    });
+  };
+}
+
+function wireToolbar(){
+  $('arPlay').onclick = () => arranger.play();
+  $('arStop').onclick = () => arranger.stop();
+  $('arAddTrack').onclick = () => { arranger.addTrack(); renderTracks(); };
+
+  $('arExport').onclick = async () => {
+    if (!arranger.tracks.some(t => t.clips.length)){ alert('Add clips first'); return; }
+    $('arExport').disabled = true;
+    $('arExport').textContent = '⏳ Rendering…';
+    try {
+      const buffer = await arranger.renderWAV();
+      const wav = window.OrriphaelExportPro
+        ? window.OrriphaelExportPro.toWav(buffer, 24, true)
+        : OrriphaelMastering.Export.toWav(buffer, 24, true);
+      const url = URL.createObjectURL(wav);
+      const a = document.createElement('a');
+      a.href = url; a.download = `arrangement_${Date.now()}.wav`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    } catch(e){ showError(e.message); }
+    $('arExport').disabled = false;
+    $('arExport').textContent = '⬇ Export WAV';
+  };
+
+  $('arSave').onclick = () => {
+    const blob = new Blob([arranger.serialize()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `arrangement_${Date.now()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  $('arLoad').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      await arranger.loadFromJSON(await f.text());
+      renderTracks();
+    } catch(err){ showError(err.message); }
+    e.target.value = '';
+  };
+
+  $('arClear').onclick = () => {
+    if (!confirm('Clear all tracks?')) return;
+    arranger.tracks = [];
+    ['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal'].forEach(n => arranger.addTrack(n));
+    renderTracks();
+  };
+
+  // Refresh library when take added
+  window.addEventListener('orriphael:take-added', loadLibrary);
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
 })();
 </script>
 {% endblock %}

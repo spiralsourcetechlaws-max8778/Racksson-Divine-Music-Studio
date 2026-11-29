@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block head %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<title>Orriphael · Collaboration</title>
+<style>
+.cl-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.cl-hero{text-align:center;padding:16px 0}
+.cl-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.cl-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.cl-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.cl-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:16px;padding:16px;margin:12px 0}
+.cl-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:.95rem}
+.cl-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+@media(max-width:900px){.cl-grid{grid-template-columns:1fr}}
+.cl-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px}
+.cl-btn:hover{border-color:var(--gold);color:var(--gold)}
+.cl-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.cl-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.cl-btn:disabled{opacity:.4;cursor:not-allowed}
+.cl-input{width:100%;background:#0a0a12;border:1px solid #2a2a3a;
+  color:#e6e1d5;border-radius:8px;padding:10px 12px;font-size:.85rem}
+.cl-status{padding:10px 14px;border-radius:10px;margin:8px 0;
+  font-family:monospace;font-size:.8rem;text-align:center}
+.cl-status.connected{background:rgba(61,220,132,0.15);border:1px solid #3ddc84;color:#3ddc84}
+.cl-status.disconnected{background:rgba(255,90,90,0.15);border:1px solid #ff5a5a;color:#ffaaaa}
+.cl-user{display:flex;align-items:center;gap:8px;padding:8px 12px;
+  background:#0f0f1a;border-radius:10px;margin:4px 0;
+  border:1px solid #2a2a3a;font-size:.82rem}
+.cl-user .dot{width:8px;height:8px;background:#3ddc84;border-radius:50%}
+.cl-user .name{color:var(--gold);font-weight:600;flex:1}
+.cl-chat-log{background:#0a0a12;border-radius:10px;padding:10px;
+  height:240px;overflow-y:auto;font-size:.8rem;
+  border:1px solid #2a2a3a;margin-bottom:8px}
+.cl-chat-msg{padding:4px 0;color:#c8c1b2}
+.cl-chat-msg .author{color:var(--gold);font-weight:600}
+.cl-chat-msg .time{color:#666;font-size:.7rem;margin-left:6px}
+.cl-canvas{background:#0a0a12;border-radius:12px;border:1px solid #2a2a3a;
+  position:relative;cursor:crosshair}
+#clCursorLayer{position:absolute;inset:0;pointer-events:none}
+.cl-remote-cursor{position:absolute;width:12px;height:12px;
+  border-radius:50%;pointer-events:none;transition:all 0.1s linear;
+  border:2px solid;box-shadow:0 0 8px currentColor}
+.cl-remote-cursor::after{content:attr(data-user);position:absolute;
+  top:-18px;left:8px;font-size:.65rem;white-space:nowrap;
+  background:inherit;color:white;padding:1px 6px;border-radius:4px}
+.cl-version{display:flex;justify-content:space-between;align-items:center;
+  padding:8px 12px;background:#0f0f1a;border-radius:8px;
+  margin:4px 0;border:1px solid #2a2a3a;font-size:.8rem}
+.cl-version:hover{border-color:var(--gold)}
+.cl-version .vnum{color:var(--gold);font-weight:700;font-family:monospace}
+.cl-version .time{color:#8a8478;font-size:.7rem;flex:1;margin-left:8px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-wrap">
+  <div class="cl-hero">
+    <h1>🤝 Collaboration</h1>
+    <p>Edit projects together in real-time · version history · shared cursors</p>
+  </div>
+
+  <div id="clError" class="cl-error" style="display:none;"></div>
+
+  <div class="cl-panel">
+    <h3>🔌 Connection</h3>
+    <div class="cl-grid">
+      <div>
+        <label style="color:#aaa;font-size:.78rem;display:block;margin-bottom:4px;">Project</label>
+        <select id="clProjectSelect" class="cl-input">
+          <option value="">— choose a project —</option>
+        </select>
+        <button class="cl-btn gold" id="clConnect" style="margin-top:10px;">🔌 Connect</button>
+        <button class="cl-btn danger" id="clDisconnect" disabled style="margin-top:10px;">⏹ Disconnect</button>
+      </div>
+      <div>
+        <div class="cl-status disconnected" id="clStatus">Not connected</div>
+        <div style="color:#8a8478;font-size:.75rem;margin-top:8px;" id="clMeta">Choose a project to see collaborators</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cl-grid">
+    <div>
+      <div class="cl-panel">
+        <h3>🎨 Shared Canvas</h3>
+        <div class="cl-canvas" id="clCanvas" style="height:300px;">
+          <div id="clCursorLayer"></div>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+            color:#666;text-align:center;font-size:.85rem;pointer-events:none;" id="clCanvasHint">
+            Move your cursor here — others will see it
+          </div>
+        </div>
+      </div>
+
+      <div class="cl-panel">
+        <h3>💬 Chat</h3>
+        <div class="cl-chat-log" id="clChatLog"></div>
+        <div style="display:flex;gap:8px;">
+          <input class="cl-input" id="clChatInput" placeholder="Type a message..." style="flex:1;">
+          <button class="cl-btn gold" id="clChatSend">Send</button>
+        </div>
+      </div>
+
+      <div class="cl-panel">
+        <h3>📜 Version History</h3>
+        <div id="clVersions">
+          <div style="color:#666;font-size:.8rem;padding:8px;">Load a project to see versions</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="cl-panel">
+        <h3>👥 Online Users</h3>
+        <div id="clUserList">
+          <div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>
+        </div>
+      </div>
+
+      <div class="cl-panel">
+        <h3>🛠 Quick Actions</h3>
+        <button class="cl-btn" id="clSaveVersion" style="width:100%;margin-bottom:6px;">💾 Save Snapshot</button>
+        <button class="cl-btn" id="clTestPing" style="width:100%;margin-bottom:6px;">📡 Test Connection</button>
+        <button class="cl-btn" id="clSyncNotes" style="width:100%;">🔄 Sync Notes</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-collab.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+let currentProject = null;
+let currentUser = null;
+
+function showError(msg){
+  $('clError').style.display = 'block';
+  $('clError').textContent = '⚠ ' + msg;
+}
+
+async function boot(){
+  // Load projects
+  try {
+    const r = await fetch('/api/projects');
+    const data = await r.json();
+    const db = data.db || [];
+    const sel = $('clProjectSelect');
+    db.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+  } catch(e){ showError('Failed to load projects: ' + e.message); }
+
+  // Get current user
+  try {
+    const r = await fetch('/api/me');
+    if (r.ok){
+      currentUser = await r.json();
+    } else {
+      showError('You must be logged in to collaborate. <a href="/login">Login →</a>');
+    }
+  } catch(e){}
+
+  wireUI();
+}
+
+function wireUI(){
+  $('clConnect').onclick = async () => {
+    const pid = parseInt($('clProjectSelect').value);
+    if (!pid){ showError('Choose a project'); return; }
+    if (!currentUser){ showError('Login required'); return; }
+
+    try {
+      await OrriphaelCollab.connect(pid, currentUser.username, currentUser.user_id);
+      currentProject = pid;
+      $('clConnect').disabled = true;
+      $('clDisconnect').disabled = false;
+      $('clStatus').className = 'cl-status connected';
+      $('clStatus').textContent = '✅ Connected — collaborating on project ' + pid;
+      $('clMeta').textContent = 'Active project: ' + pid;
+      loadVersions(pid);
+      setupCollabHooks();
+    } catch(e){
+      showError(e.message);
+    }
+  };
+
+  $('clDisconnect').onclick = () => {
+    OrriphaelCollab.disconnect();
+    $('clConnect').disabled = false;
+    $('clDisconnect').disabled = true;
+    $('clStatus').className = 'cl-status disconnected';
+    $('clStatus').textContent = 'Disconnected';
+    $('clUserList').innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>';
+    $('clCursorLayer').innerHTML = '';
+  };
+
+  $('clChatSend').onclick = sendChat;
+  $('clChatInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendChat();
+  });
+
+  // Cursor tracking
+  const canvas = $('clCanvas');
+  canvas.addEventListener('mousemove', (e) => {
+    if (!OrriphaelCollab.connected) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    OrriphaelCollab.sendCursor(x, y);
+  });
+
+  $('clTestPing').onclick = () => {
+    if (!OrriphaelCollab.connected){ showError('Not connected'); return; }
+    OrriphaelCollab.sendChat('👋 Ping from ' + (currentUser?.username || 'Anonymous'));
+  };
+
+  $('clSaveVersion').onclick = async () => {
+    if (!currentProject){ showError('Load a project first'); return; }
+    try {
+      const r = await fetch('/api/projects/' + currentProject);
+      const data = await r.json();
+      const r2 = await fetch('/api/projects/' + currentProject + '/versions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: data.data })
+      });
+      if (r2.ok){
+        showError('✅ Snapshot saved');
+        loadVersions(currentProject);
+      }
+    } catch(e){ showError(e.message); }
+  };
+
+  $('clSyncNotes').onclick = () => {
+    if (!OrriphaelCollab.connected){ showError('Not connected'); return; }
+    OrriphaelCollab.sendNoteEdit('lead', 0, { on: true, vel: 1, pitch: 0 });
+    showError('📤 Note sync sent');
+  };
+}
+
+function sendChat(){
+  const input = $('clChatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  OrriphaelCollab.sendChat(msg);
+  input.value = '';
+}
+
+function setupCollabHooks(){
+  const palette = ['#ff66cc', '#7b8fff', '#3ddc84', '#ffd966', '#c084fc'];
+  const cursorMap = {};
+
+  OrriphaelCollab.onUsersUpdate = (users) => {
+    const list = $('clUserList');
+    list.innerHTML = '';
+    if (!users.length){
+      list.innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>';
+      return;
+    }
+    users.forEach((u, i) => {
+      const el = document.createElement('div');
+      el.className = 'cl-user';
+      el.innerHTML = `<div class="dot" style="background:${palette[i % palette.length]};"></div>
+                      <div class="name">${u.username || 'Anonymous'}</div>`;
+      list.appendChild(el);
+    });
+  };
+
+  OrriphaelCollab.onCursorMove = (data) => {
+    const layer = $('clCursorLayer');
+    let cursor = cursorMap[data.sid];
+    if (!cursor){
+      cursor = document.createElement('div');
+      cursor.className = 'cl-remote-cursor';
+      const color = palette[Object.keys(cursorMap).length % palette.length];
+      cursor.style.color = color;
+      cursor.style.background = color;
+      cursorMap[data.sid] = cursor;
+      layer.appendChild(cursor);
+    }
+    cursor.style.left = (data.x * 100) + '%';
+    cursor.style.top = (data.y * 100) + '%';
+    // Fade out after 3s
+    clearTimeout(cursor._fadeTimer);
+    cursor.style.opacity = '1';
+    cursor._fadeTimer = setTimeout(() => { cursor.style.opacity = '0.3'; }, 3000);
+  };
+
+  OrriphaelCollab.onChat = (data) => {
+    const log = $('clChatLog');
+    const msg = document.createElement('div');
+    msg.className = 'cl-chat-msg';
+    const time = new Date(data.timestamp).toLocaleTimeString();
+    msg.innerHTML = `<span class="author">${data.username}</span><span class="time">${time}</span><br>${escapeHtml(data.message)}`;
+    log.appendChild(msg);
+    log.scrollTop = log.scrollHeight;
+  };
+
+  OrriphaelCollab.onNoteEdit = (data) => {
+    console.log('[Collab] Received note edit:', data);
+    // Could apply to a live note grid
+  };
+}
+
+function escapeHtml(text){
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+async function loadVersions(pid){
+  try {
+    const r = await fetch('/api/projects/' + pid + '/versions');
+    if (!r.ok) return;
+    const data = await r.json();
+    const versions = data.versions || [];
+    const list = $('clVersions');
+    list.innerHTML = '';
+    if (!versions.length){
+      list.innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No versions yet</div>';
+      return;
+    }
+    versions.forEach(v => {
+      const el = document.createElement('div');
+      el.className = 'cl-version';
+      const time = new Date(v.created_at).toLocaleString();
+      el.innerHTML = `
+        <span class="vnum">v${v.version_number}</span>
+        <span class="time">${time}</span>
+        <button class="cl-btn" style="padding:4px 10px;min-height:28px;font-size:.7rem;" data-version="${v.version_number}">Restore</button>
+      `;
+      el.querySelector('[data-version]').onclick = async () => {
+        if (!confirm('Restore version ' + v.version_number + '?')) return;
+        const r2 = await fetch('/api/projects/' + pid + '/versions/' + v.version_number);
+        const data2 = await r2.json();
+        if (data2.data){
+          await fetch('/api/projects/' + pid, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: data2.data })
+          });
+          showError('✅ Version ' + v.version_number + ' restored');
+          loadVersions(pid);
+        }
+      };
+      list.appendChild(el);
+    });
+  } catch(e){ console.warn(e); }
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

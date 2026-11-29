@@ -1,98 +1,276 @@
 {% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Dashboard</title>
+<style>
+.db-wrap{max-width:1300px;margin:0 auto;padding:16px}
+.db-hero{text-align:center;padding:20px 0}
+.db-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:clamp(1.6rem,4vw,2.4rem);margin:0 0 6px}
+.db-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.db-viz{width:100%;height:200px;background:#000;border-radius:20px;
+  border:1px solid var(--line);margin:16px 0}
+.db-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+  gap:10px;margin:16px 0}
+.db-stat{background:linear-gradient(160deg,#14141e,#0a0a12);
+  border:1px solid #2a2a3a;border-radius:14px;padding:14px;text-align:center}
+.db-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:1.5rem;line-height:1.2}
+.db-stat .lbl{color:#666;font-size:.7rem;text-transform:uppercase;
+  margin-top:4px;letter-spacing:.5px}
+.db-transport{display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  background:#14141e;border:1px solid var(--line);border-radius:14px;
+  padding:12px 16px;margin:16px 0}
+.db-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.db-btn:hover{border-color:var(--gold);color:var(--gold)}
+.db-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.db-section{margin:28px 0}
+.db-section h2{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:1.15rem;margin:0 0 12px;border-bottom:1px solid #2a2a3a;
+  padding-bottom:8px}
+.db-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:10px}
+.db-card{background:linear-gradient(160deg,#14141e,#0a0a12);
+  border:1px solid #2a2a3a;border-radius:14px;padding:14px;
+  text-decoration:none;color:inherit;transition:.2s;
+  display:flex;flex-direction:column;gap:4px;min-height:100px}
+.db-card:hover{border-color:var(--gold);transform:translateY(-2px);
+  box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.db-card .icon{font-size:1.6rem}
+.db-card h3{margin:0;color:var(--gold);font-size:.9rem;font-weight:600}
+.db-card p{margin:0;color:#8a8478;font-size:.72rem;line-height:1.4}
+.db-card .badge{position:absolute;top:6px;right:6px;background:var(--gold);
+  color:#000;font-size:.6rem;padding:1px 6px;border-radius:8px;font-weight:700}
+.db-status{color:#8a8478;font-size:.75rem;font-family:monospace;
+  text-align:center;margin-top:20px}
+.db-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:monospace;font-size:.8rem}
+.db-pos{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-size:.9rem;margin-left:auto}
+</style>
+{% endblock %}
+
 {% block content %}
-<h1 style="color:var(--gold);text-align:center;font-family:'Cinzel Decorative',serif;">✨ Orriphael Dashboard</h1>
-<p style="text-align:center;color:#aaa;">Live visualizer · transport · quick access</p>
+<div class="db-wrap">
+  <div class="db-hero">
+    <h1>✨ Orriphael Dashboard</h1>
+    <p>One command center · every tool · one place</p>
+  </div>
 
-<div id="dbError" style="display:none;background:#2a1010;border:1px solid #ff5a5a;
-  color:#ffaaaa;padding:12px 16px;border-radius:12px;margin:12px 0;
-  font-family:monospace;font-size:.8rem;"></div>
+  <div id="dbError" class="db-error" style="display:none;"></div>
 
-<canvas id="viz" style="width:100%;height:240px;background:#000;border-radius:20px;
-  border:1px solid var(--line);margin-top:16px;"></canvas>
+  <canvas id="viz" class="db-viz"></canvas>
 
-<div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;
-  padding:12px 16px;background:#14141e;border:1px solid var(--line);
-  border-radius:14px;align-items:center;">
-  <button id="dPlay" class="btn gold">▶ Play</button>
-  <button id="dStop" class="btn">⏹ Stop</button>
-  <label style="color:#aaa;">BPM
-    <input type="number" id="dBpm" value="90" min="40" max="240" style="width:70px;">
-  </label>
-  <label style="color:#aaa;">Master
-    <input type="range" id="dVol" min="0" max="1.2" step="0.01" value="0.85" style="width:100px;">
-  </label>
-  <span style="margin-left:auto;font-family:monospace;color:var(--gold);" id="dPos">001:01:000</span>
-</div>
+  <div class="db-stats">
+    <div class="db-stat"><div class="num" id="sRecordings">—</div><div class="lbl">Recordings</div></div>
+    <div class="db-stat"><div class="num" id="sProjects">—</div><div class="lbl">Projects</div></div>
+    <div class="db-stat"><div class="num" id="sSessions">—</div><div class="lbl">Sessions</div></div>
+    <div class="db-stat"><div class="num" id="sSamples">—</div><div class="lbl">Samples</div></div>
+    <div class="db-stat"><div class="num" id="sStarters">—</div><div class="lbl">Starters</div></div>
+    <div class="db-stat"><div class="num" id="sExports">—</div><div class="lbl">Exports</div></div>
+    <div class="db-stat"><div class="num">133</div><div class="lbl">Instruments</div></div>
+    <div class="db-stat"><div class="num" id="sDB">—</div><div class="lbl">DB Size</div></div>
+  </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
-  <a href="{{ url_for('orriphael_lab') }}" class="dash-card"><span style="font-size:2rem;">🎹</span><h3>Instrument Lab</h3><p>133 engines</p></a>
-  <a href="{{ url_for('orriphael_recorder') }}" class="dash-card"><span style="font-size:2rem;">🎙</span><h3>Recorder</h3><p>Capture takes</p></a>
-  <a href="{{ url_for('orriphael_arranger') }}" class="dash-card"><span style="font-size:2rem;">🎼</span><h3>Arranger</h3><p>Layer & export</p></a>
-  <a href="{{ url_for('orriphael_mixer') }}" class="dash-card"><span style="font-size:2rem;">🎚️</span><h3>Mixer 3.0</h3><p>16 channels</p></a>
-  <a href="{{ url_for('orriphael_fx') }}" class="dash-card"><span style="font-size:2rem;">🎛</span><h3>FX Rack</h3><p>8 effects</p></a>
-  <a href="{{ url_for('orriphael_drums') }}" class="dash-card"><span style="font-size:2rem;">🥁</span><h3>Drums</h3><p>Step seq</p></a>
-  <a href="{{ url_for('instrumentals') }}" class="dash-card"><span style="font-size:2rem;">🎻</span><h3>Pads</h3><p>Loop recorder</p></a>
-  <a href="{{ url_for('harmonizer') }}" class="dash-card"><span style="font-size:2rem;">🧘</span><h3>Harmonizer</h3><p>Mic pitch</p></a>
+  <div class="db-transport">
+    <button class="db-btn gold" id="dbPlay">▶ Play</button>
+    <button class="db-btn" id="dbStop">⏹ Stop</button>
+    <label style="color:#aaa;font-size:.82rem;">BPM
+      <input type="number" id="dbBpm" value="90" min="40" max="240"
+        style="width:70px;background:#0a0a12;border:1px solid #2a2a3a;
+        color:#e6e1d5;padding:6px;border-radius:8px;">
+    </label>
+    <label style="color:#aaa;font-size:.82rem;">Master
+      <input type="range" id="dbMaster" min="0" max="1.2" step="0.01" value="0.85"
+        style="width:100px;vertical-align:middle;">
+    </label>
+    <span class="db-pos" id="dbPos">001:01:000</span>
+  </div>
+
+  <!-- INSTRUMENTS -->
+  <div class="db-section">
+    <h2>🎹 Instruments & Lab</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('orriphael_lab') }}" class="db-card"><span class="icon">🎹</span><h3>Instrument Lab</h3><p>133 engines · unified keyboard</p></a>
+      <a href="{{ url_for('orriphael_keys') }}" class="db-card"><span class="icon">🎼</span><h3>Keys</h3><p>Piano · Rhodes · Organ</p></a>
+      <a href="{{ url_for('orriphael_strings') }}" class="db-card"><span class="icon">🎻</span><h3>Strings</h3><p>Violin · Cello · Guitar</p></a>
+      <a href="{{ url_for('orriphael_brass') }}" class="db-card"><span class="icon">🎺</span><h3>Brass</h3><p>Trumpet · Sax · Flute</p></a>
+      <a href="{{ url_for('orriphael_world') }}" class="db-card"><span class="icon">🌍</span><h3>World + Sacred</h3><p>Kalimba · Bowls · Choirs</p></a>
+      <a href="{{ url_for('orriphael_synths') }}" class="db-card"><span class="icon">🌌</span><h3>Synths</h3><p>Prime · FM · Granular</p></a>
+      <a href="{{ url_for('orriphael_samplers') }}" class="db-card"><span class="icon">🎸</span><h3>Bass</h3><p>808 · Reese · Acid</p></a>
+      <a href="{{ url_for('orriphael_drums') }}" class="db-card"><span class="icon">🥁</span><h3>Drums</h3><p>Step sequencer</p></a>
+    </div>
+  </div>
+
+  <!-- CREATION -->
+  <div class="db-section">
+    <h2>🎛 Compose & Mix</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('studio_pro') }}" class="db-card"><span class="icon">🎛️</span><h3>Studio Pro</h3><p>Multi-track · scenes · automation</p></a>
+      <a href="{{ url_for('orriphael_mixer') }}" class="db-card"><span class="icon">🎚️</span><h3>Mixer 3.0</h3><p>16 channels · 4 buses</p></a>
+      <a href="{{ url_for('orriphael_fx') }}" class="db-card"><span class="icon">🎛</span><h3>FX Rack</h3><p>8 effects per channel</p></a>
+      <a href="{{ url_for('orriphael_automation') }}" class="db-card"><span class="icon">📈</span><h3>Automation</h3><p>Curves · shapes · over time</p></a>
+    </div>
+  </div>
+
+  <!-- RECORDING -->
+  <div class="db-section">
+    <h2>🎙 Record & Arrange</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('orriphael_recorder') }}" class="db-card"><span class="icon">🎙</span><h3>Recorder</h3><p>Waveform · download</p></a>
+      <a href="{{ url_for('orriphael_arranger') }}" class="db-card"><span class="icon">🎼</span><h3>Arranger</h3><p>Layer takes · export WAV</p></a>
+      <a href="{{ url_for('instrumentals') }}" class="db-card"><span class="icon">🎻</span><h3>Instrumental Pads</h3><p>Loop recorder</p></a>
+      <a href="{{ url_for('harmonizer') }}" class="db-card"><span class="icon">🧘</span><h3>Harmonizer</h3><p>Live mic pitch</p></a>
+    </div>
+  </div>
+
+  <!-- MASTERING & ANALYSIS -->
+  <div class="db-section">
+    <h2>🔬 Analyze & Master</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('orriphael_mastering') }}" class="db-card"><span class="icon">🎼</span><h3>Mastering Console</h3><p>LUFS · True Peak · Multiband</p></a>
+      <a href="{{ url_for('orriphael_analysis') }}" class="db-card"><span class="icon">🔬</span><h3>Analysis Console</h3><p>Spectrum · BPM · Key · Goniometer</p></a>
+      <a href="{{ url_for('orriphael_midi') }}" class="db-card"><span class="icon">🎹</span><h3>MIDI Controller</h3><p>Web MIDI · CC Learn</p></a>
+    </div>
+  </div>
+
+  <!-- STARTERS -->
+  <div class="db-section">
+    <h2>🌸 Starters & Divine</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('orriphael_starter_packs') }}" class="db-card"><span class="icon">🌸</span><h3>Starter Packs</h3><p>3 ready-made compositions</p></a>
+      <a href="{{ url_for('orriphael_divine_spiral') }}" class="db-card"><span class="icon">💫</span><h3>Divine Spiral</h3><p>Meditative chakra drone</p></a>
+      <a href="{{ url_for('orriphael_love_song') }}" class="db-card"><span class="icon">💗</span><h3>Eternal Spiral of Us</h3><p>Love ballad · 4:07 · 72 BPM</p></a>
+    </div>
+  </div>
+
+  <!-- DOWNLOADS & SYSTEM -->
+  <div class="db-section">
+    <h2>💾 Downloads & System</h2>
+    <div class="db-grid">
+      <a href="{{ url_for('orriphael_downloads') }}" class="db-card"><span class="icon">💾</span><h3>Downloads Center</h3><p>Everything downloadable</p></a>
+      <a href="{{ url_for('diagnostics_page') }}" class="db-card"><span class="icon">🩺</span><h3>Server Diagnostics</h3><p>Routes · templates · static</p></a>
+      <a href="{{ url_for('test_page') }}" class="db-card"><span class="icon">🧪</span><h3>Client Test</h3><p>Client-side verification</p></a>
+      <a href="/health" class="db-card"><span class="icon">💚</span><h3>Health</h3><p>Backend status</p></a>
+    </div>
+  </div>
+
+  <div class="db-status" id="dbStatus">
+    Connecting to backend…
+  </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
-(function(){
+(async function(){
 'use strict';
 const $ = id => document.getElementById(id);
+let engine = null;
+let vizRAF = null;
 
 async function boot(){
   try {
-    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
-    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
-    else await window.Orriphael.init();
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
 
-    $('dPlay').onclick = () => Orriphael.play();
-    $('dStop').onclick = () => Orriphael.stop();
-    $('dBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
-    $('dVol').oninput = e => Orriphael.master.gain.value = parseFloat(e.target.value);
-
-    setInterval(() => {
-      const p = Orriphael.getPosition();
-      const bar = Math.floor(p / 4) + 1;
-      const beat = Math.floor(p % 4) + 1;
-      const tick = Math.floor((p % 1) * 960);
-      $('dPos').textContent =
-        String(bar).padStart(3,'0') + ':' +
-        String(beat).padStart(2,'0') + ':' +
-        String(tick).padStart(3,'0');
-    }, 60);
-
-    const cv = $('viz');
-    if (cv) {
-      const ctx2 = cv.getContext('2d');
-      const an = Orriphael.analyser;
-      const buf = new Uint8Array(an.frequencyBinCount);
-      function resize(){ const r = cv.getBoundingClientRect(); cv.width = r.width; cv.height = r.height; }
-      resize(); window.addEventListener('resize', resize);
-      function draw(){
-        an.getByteFrequencyData(buf);
-        ctx2.fillStyle = '#000'; ctx2.fillRect(0,0,cv.width,cv.height);
-        const bars = 96, w = cv.width / bars;
-        for (let i = 0; i < bars; i++){
-          const v = buf[Math.floor(i * buf.length / bars)] / 255;
-          const h = v * cv.height * 0.9;
-          ctx2.fillStyle = `hsl(${45 + v*60},85%,${35+v*40}%)`;
-          ctx2.fillRect(i*w+1, cv.height-h, w-1, h);
-        }
-        requestAnimationFrame(draw);
-      }
-      draw();
-    }
-  } catch (err) {
-    console.error(err);
-    $('dbError').style.display = 'block';
-    $('dbError').textContent = '⚠ ' + err.message;
+    wireTransport();
+    startVisualizer();
+    loadStats();
+    setInterval(loadStats, 15000);
+    setInterval(updatePosition, 100);
+  } catch(e){
+    showError(e.message);
   }
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-else boot();
+function showError(msg){
+  $('dbError').style.display = 'block';
+  $('dbError').textContent = '⚠ ' + msg;
+  $('dbStatus').textContent = 'Error: ' + msg;
+}
+
+function wireTransport(){
+  $('dbPlay').onclick = () => engine.play();
+  $('dbStop').onclick = () => engine.stop();
+  $('dbBpm').oninput = (e) => engine.setBpm(parseInt(e.target.value) || 90);
+  $('dbMaster').oninput = (e) => {
+    if (engine.master) engine.master.gain.value = parseFloat(e.target.value);
+  };
+}
+
+function updatePosition(){
+  if (!engine) return;
+  const p = engine.getPosition();
+  const bar = Math.floor(p / 4) + 1;
+  const beat = Math.floor(p % 4) + 1;
+  const tick = Math.floor((p % 1) * 960);
+  $('dbPos').textContent = String(bar).padStart(3,'0') + ':' +
+                           String(beat).padStart(2,'0') + ':' +
+                           String(tick).padStart(3,'0');
+}
+
+function startVisualizer(){
+  const cv = $('viz');
+  if (!cv || !engine.analyser) return;
+  const ctx = cv.getContext('2d');
+  const an = engine.analyser;
+  const buf = new Uint8Array(an.frequencyBinCount);
+
+  function resize(){
+    const r = cv.getBoundingClientRect();
+    cv.width = r.width * devicePixelRatio;
+    cv.height = r.height * devicePixelRatio;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function draw(){
+    an.getByteFrequencyData(buf);
+    const W = cv.width, H = cv.height;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    const bars = 128;
+    const bw = W / bars;
+    for (let i = 0; i < bars; i++){
+      const v = buf[Math.floor(i * buf.length / bars)] / 255;
+      const h = v * H * 0.9;
+      const hue = 45 + v * 60;
+      ctx.fillStyle = `hsl(${hue}, 85%, ${30 + v * 40}%)`;
+      ctx.fillRect(i * bw, H - h, bw - 1, h);
+    }
+    vizRAF = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+async function loadStats(){
+  try {
+    const r = await fetch('/api/stats');
+    if (!r.ok) throw new Error('stats ' + r.status);
+    const s = await r.json();
+    $('sRecordings').textContent = s.recordings ?? '—';
+    $('sProjects').textContent = s.projects ?? '—';
+    $('sSessions').textContent = s.sessions ?? '—';
+    $('sSamples').textContent = s.samples ?? '—';
+    $('sStarters').textContent = s.starter_packs ?? '—';
+    $('sExports').textContent = s.exports ?? '—';
+    const kb = (s.db_size_bytes || 0) / 1024;
+    $('sDB').textContent = kb < 1024 ? kb.toFixed(0) + ' KB' : (kb/1024).toFixed(1) + ' MB';
+    $('dbStatus').textContent = '● Backend connected · ' + (s.server_time || '');
+  } catch(e){
+    $('dbStatus').textContent = '○ Backend unreachable — some features may be offline';
+  }
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
 })();
 </script>
 {% endblock %}

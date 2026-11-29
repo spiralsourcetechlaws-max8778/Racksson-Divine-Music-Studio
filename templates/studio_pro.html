@@ -120,9 +120,11 @@
           <button id="spUndo" class="sp-btn sm" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
           <button id="spRedo" class="sp-btn sm" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
           <button id="spHelp" class="sp-btn sm" title="Keyboard shortcuts (?)" aria-label="Show help">?</button>
+          <a href="{{ url_for('orriphael_divine_spiral') }}" class="sp-btn sm" title="Load Divine Spiral starter" style="text-decoration:none;background:linear-gradient(135deg,#ff66cc,#c084fc);color:#1a0a2e;border:none;font-weight:700;">🌸 Divine Spiral</a>
           <button id="spSave" class="sp-btn">💾 SAVE</button>
           <button id="spLoad" class="sp-btn">📂 LOAD</button>
           <button id="spExport" class="sp-btn">⬇ EXPORT</button>
+          <button id="spFreezeAll" class="sp-btn" title="Freeze project to audio (saves CPU)">❄️ FREEZE</button>
           <input type="file" id="spLoadFile" accept=".json" style="display:none;">
         </div>
       </div>
@@ -1151,5 +1153,20 @@ setTimeout(() => {
 }, 5000);
 
 })();
+// Freeze button handler
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('spFreezeAll');
+  if (btn){
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = '⏳ Freezing…';
+      try { await freezeCurrentProject(); }
+      finally {
+        btn.disabled = false;
+        btn.textContent = '❄️ FREEZE';
+      }
+    };
+  }
+});
 </script>
 {% endblock %}

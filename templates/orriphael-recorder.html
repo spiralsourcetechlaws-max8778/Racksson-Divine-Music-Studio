@@ -16,17 +16,18 @@
 .take-item:hover{border-color:var(--gold)}
 .take-name{color:var(--gold);font-weight:600;flex:1;min-width:180px}
 .take-meta{color:#8a8478;font-size:.75rem;font-family:monospace}
-.take-btn{padding:6px 12px;border-radius:20px;background:#1e1e2c;
-  border:1px solid #2a2a3a;color:#e6e1d5;cursor:pointer;font-size:.75rem}
+.take-btn{padding:8px 14px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;cursor:pointer;font-size:.75rem;font-weight:600}
 .take-btn:hover{border-color:var(--gold);color:var(--gold)}
 .rc-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
   padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
 </style>
 {% endblock %}
+
 {% block content %}
 <div class="rc-wrap">
   <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;">🎙 Recorder</h1>
-  <p style="text-align:center;color:#aaa;">Play any instrument from the Lab · record here · layer in the Arranger</p>
+  <p style="text-align:center;color:#aaa;">Play any instrument · record · download to your device</p>
 
   <div id="rcError" class="rc-error" style="display:none;"></div>
   <div id="rcLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
@@ -39,8 +40,7 @@
         <button class="rc-btn rec" id="rcStart">🔴 Start Recording</button>
         <button class="rc-btn" id="rcStop" disabled>⏹ Stop & Save</button>
         <button class="rc-btn" id="rcCancel" disabled>✖ Cancel</button>
-        <input type="text" id="rcName" placeholder="Take name (optional)"
-          style="padding:10px 16px;border-radius:40px;border:1px solid #2a2a3a;background:#0a0a12;color:#e6e1d5;">
+        <input type="text" id="rcName" placeholder="Take name" style="padding:10px 16px;border-radius:40px;border:1px solid #2a2a3a;background:#0a0a12;color:#e6e1d5;">
         <label style="color:#aaa;font-size:.85rem;display:flex;align-items:center;gap:6px;">
           Count-in <input type="number" id="rcCount" value="0" min="0" max="8" style="width:50px;">
         </label>
@@ -51,14 +51,18 @@
     <div class="rc-panel">
       <h3 style="color:var(--gold);margin-top:0;">📼 Saved Takes</h3>
       <div id="rcTakes"></div>
+      <div style="text-align:center;margin-top:16px;">
+        <a href="/orriphael-downloads" class="rc-btn" style="text-decoration:none;">💾 Open Downloads Center</a>
+      </div>
     </div>
 
     <div style="text-align:center;margin-top:24px;">
-      <a href="/orriphael-arranger" class="btn gold">🎼 Go to Arranger →</a>
+      <a href="/orriphael-arranger" class="rc-btn" style="text-decoration:none;background:var(--gold);color:#000;border-color:var(--gold);">🎼 Go to Arranger →</a>
     </div>
   </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 (function(){
@@ -80,19 +84,24 @@ async function boot(){
     else await window.Orriphael.init();
 
     let timerIv = null, startT = 0;
-
     function fmt(s){
-      const m = Math.floor(s / 60), ss = Math.floor(s % 60), t = Math.floor((s % 1) * 10);
-      return String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0') + '.' + t;
+      const m = Math.floor(s/60), ss = Math.floor(s%60), t = Math.floor((s%1)*10);
+      return String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0') + '.' + t;
+    }
+    function extFromMime(m){
+      if (!m) return 'webm';
+      if (m.includes('ogg')) return 'ogg';
+      if (m.includes('wav')) return 'wav';
+      if (m.includes('mp4')) return 'm4a';
+      return 'webm';
     }
 
-    OrriphaelRecord.onLevel = v => { $('rcMeter').style.width = (v * 100).toFixed(0) + '%'; };
+    OrriphaelRecord.onLevel = v => { $('rcMeter').style.width = (v*100).toFixed(0) + '%'; };
 
     $('rcStart').onclick = async () => {
-      const inst = 'Recorder';
       const countIn = parseInt($('rcCount').value) || 0;
-      const r = await OrriphaelRecord.start({ instrument: inst, bpm: Orriphael.bpm, countIn });
-      if (!r.ok) { $('rcStatus').textContent = '❌ ' + r.error; return; }
+      const r = await OrriphaelRecord.start({ instrument: 'Recorder', bpm: Orriphael.bpm, countIn });
+      if (!r.ok){ $('rcStatus').textContent = '❌ ' + r.error; return; }
       $('rcStart').disabled = true;
       $('rcStop').disabled = false;
       $('rcCancel').disabled = false;
@@ -107,7 +116,7 @@ async function boot(){
       const name = $('rcName').value.trim();
       const take = await OrriphaelRecord.stop({ name });
       resetUI();
-      if (take) {
+      if (take){
         $('rcStatus').textContent = '✅ Take saved: ' + take.name;
         await refreshTakes();
       }
@@ -131,10 +140,10 @@ async function boot(){
 
     async function refreshTakes(){
       const list = await TakeStore.list();
-      list.sort((a, b) => b.created - a.created);
+      list.sort((a,b) => b.created - a.created);
       const c = $('rcTakes');
       c.innerHTML = '';
-      if (!list.length) {
+      if (!list.length){
         c.innerHTML = '<p style="color:#666;">No takes yet. Hit Record above.</p>';
         return;
       }
@@ -145,19 +154,46 @@ async function boot(){
           <span class="take-name">${t.name}</span>
           <span class="take-meta">${t.instrument} · ${t.duration.toFixed(1)}s · ${t.bpm} BPM</span>
           <button class="take-btn" data-act="play">▶ Play</button>
-          <button class="take-btn" data-act="del">🗑</button>`;
+          <button class="take-btn" data-act="dl" style="background:#1a3a1a;border-color:#3ddc84;color:#3ddc84;">⬇ Download</button>
+          <button class="take-btn" data-act="share">📤</button>
+          <button class="take-btn" data-act="del" style="background:#3a1a1a;border-color:#ff5a5a;color:#ffaaaa;">🗑</button>`;
+
         el.querySelector('[data-act="play"]').onclick = async () => {
           const buf = await TakeStore.toBuffer(t.id);
           if (!buf) return;
           const s = Orriphael.ctx.createBufferSource();
           s.buffer = buf; s.connect(Orriphael.master); s.start();
         };
+
+        el.querySelector('[data-act="dl"]').onclick = () => {
+          const url = URL.createObjectURL(t.blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${t.name.replace(/[^a-z0-9]/gi,'_').slice(0,60)}.${extFromMime(t.mime)}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+        };
+
+        el.querySelector('[data-act="share"]').onclick = async () => {
+          try {
+            const file = new File([t.blob], `${t.name}.${extFromMime(t.mime)}`, { type: t.mime || 'audio/webm' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })){
+              await navigator.share({ files: [file], title: t.name });
+            } else if (navigator.share){
+              await navigator.share({ title: t.name });
+            }
+          } catch(e){}
+        };
+
         el.querySelector('[data-act="del"]').onclick = async () => {
           if (!confirm('Delete take?')) return;
           await TakeStore.remove(t.id);
           TakeStore.invalidate(t.id);
           refreshTakes();
         };
+
         c.appendChild(el);
       });
     }
@@ -165,7 +201,9 @@ async function boot(){
     await refreshTakes();
     $('rcLoading').style.display = 'none';
     $('rcMain').style.display = 'block';
-  } catch (err) { fail(err.message); }
+
+    window.addEventListener('orriphael:take-added', refreshTakes);
+  } catch(err){ fail(err.message); }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

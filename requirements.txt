@@ -1,3 +1,4 @@
+# Web framework
 Flask>=3.0.0
 Werkzeug>=3.0.0
 Jinja2>=3.1.0
@@ -5,6 +6,31 @@ MarkupSafe>=2.1.0
 itsdangerous>=2.1.0
 click>=8.1.0
 blinker>=1.7.0
+
+# Production server
 gunicorn>=21.2.0
+
+# WebSockets (Phase 4)
+flask-socketio>=5.3.0
+python-socketio>=5.10.0
+
+# Authentication (Phase 3)
+PyJWT>=2.8.0
+bcrypt>=4.1.0
+
+# Rate limiting (Phase 3)
+Flask-Limiter>=3.5.0
+
+# Utilities
+python-dotenv>=1.0.0
 qrcode[pil]>=7.4.2
 pillow>=10.0.0
+
+# Monitoring (Phase 5)
+prometheus-client>=0.19.0
+sentry-sdk[flask]>=1.40.0
+
+# Testing (Phase 5)
+pytest>=7.4.0
+pytest-cov>=4.1.0
+pytest-timeout>=2.2.0

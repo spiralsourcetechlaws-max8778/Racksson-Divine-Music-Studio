@@ -1,0 +1,559 @@
+{% extends "base.html" %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<title>Orriphael · Mastering Console</title>
+<style>
+.mt-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.mt-hero{text-align:center;padding:16px 0}
+.mt-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.mt-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.mt-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.mt-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:16px;padding:14px}
+.mt-panel h3{color:var(--gold);margin:0 0 10px;font-family:'Cinzel Decorative',serif;font-size:.95rem}
+.mt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+.mt-stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0;
+  background:#0a0a12;padding:12px;border-radius:12px;border:1px solid #2a2a3a}
+.mt-stat{text-align:center}
+.mt-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:1.2rem}
+.mt-stat .lbl{color:#666;font-size:.65rem;text-transform:uppercase;margin-top:2px}
+.mt-control{margin:8px 0}
+.mt-control label{display:flex;justify-content:space-between;
+  color:#aaa;font-size:.78rem;margin-bottom:2px}
+.mt-control label .val{color:var(--gold);font-family:monospace}
+.mt-control input[type="range"]{width:100%}
+.mt-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.8rem;min-height:40px;
+  display:inline-flex;align-items:center;gap:6px}
+.mt-btn:hover{border-color:var(--gold);color:var(--gold)}
+.mt-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.mt-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.mt-btn:disabled{opacity:.4;cursor:not-allowed}
+.mt-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+.mt-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.85rem;margin-top:12px;min-height:22px}
+.mt-target{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.mt-target-btn{padding:6px 12px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#aaa;font-size:.72rem;font-weight:600;cursor:pointer}
+.mt-target-btn.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.mt-section{margin-top:20px}
+.mt-section-title{color:#c084fc;font-size:.85rem;font-weight:700;
+  margin:0 0 8px;text-transform:uppercase;letter-spacing:.5px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mt-wrap">
+  <div class="mt-hero">
+    <h1>🎼 Mastering Console</h1>
+    <p>LUFS · True Peak · Multiband · Sidechain · Limiter · Dither</p>
+  </div>
+
+  <div id="mtError" class="mt-error" style="display:none;"></div>
+
+  <div class="mt-panel" style="margin-bottom:14px;">
+    <h3>🎯 Target Platform</h3>
+    <div class="mt-target" id="mtTargets">
+      <button class="mt-target-btn" data-target="-23">Broadcast (-23)</button>
+      <button class="mt-target-btn" data-target="-16">Apple Music (-16)</button>
+      <button class="mt-target-btn active" data-target="-14">Spotify (-14)</button>
+      <button class="mt-target-btn" data-target="-12">YouTube (-12)</button>
+      <button class="mt-target-btn" data-target="-8">Club (-8)</button>
+    </div>
+    <div class="mt-stat-row">
+      <div class="mt-stat"><div class="num" id="mtLUFS">—</div><div class="lbl">LUFS</div></div>
+      <div class="mt-stat"><div class="num" id="mtTP">—</div><div class="lbl">True Peak</div></div>
+      <div class="mt-stat"><div class="num" id="mtLRA">—</div><div class="lbl">LRA</div></div>
+      <div class="mt-stat"><div class="num" id="mtCorr">—</div><div class="lbl">Correlation</div></div>
+    </div>
+  </div>
+
+  <div class="mt-actions">
+    <button class="mt-btn gold" id="mtLoadSong">📂 Load Song</button>
+    <button class="mt-btn" id="mtPlay">▶ Play Through Chain</button>
+    <button class="mt-btn" id="mtStop" disabled>⏹ Stop</button>
+    <button class="mt-btn" id="mtAutoMaster">✨ Auto-Master</button>
+    <button class="mt-btn" id="mtReset">↺ Reset</button>
+  </div>
+
+  <div class="mt-grid">
+    <div class="mt-panel">
+      <h3>🎚️ Master EQ</h3>
+      <div class="mt-control"><label>Low (200 Hz)<span class="val" id="eqLowVal">0 dB</span></label>
+        <input type="range" id="eqLow" min="-12" max="12" value="0" step="0.5"></div>
+      <div class="mt-control"><label>Mid (1 kHz)<span class="val" id="eqMidVal">0 dB</span></label>
+        <input type="range" id="eqMid" min="-12" max="12" value="0" step="0.5"></div>
+      <div class="mt-control"><label>High (4 kHz)<span class="val" id="eqHighVal">0 dB</span></label>
+        <input type="range" id="eqHigh" min="-12" max="12" value="0" step="0.5"></div>
+    </div>
+
+    <div class="mt-panel">
+      <h3>🔥 Multiband Compression</h3>
+      <div class="mt-control"><label>Low Threshold<span class="val" id="compLowVal">-20 dB</span></label>
+        <input type="range" id="compLow" min="-60" max="0" value="-20" step="1"></div>
+      <div class="mt-control"><label>Mid Threshold<span class="val" id="compMidVal">-18 dB</span></label>
+        <input type="range" id="compMid" min="-60" max="0" value="-18" step="1"></div>
+      <div class="mt-control"><label>High Threshold<span class="val" id="compHighVal">-18 dB</span></label>
+        <input type="range" id="compHigh" min="-60" max="0" value="-18" step="1"></div>
+    </div>
+
+    <div class="mt-panel">
+      <h3>🎛️ Limiter & Master</h3>
+      <div class="mt-control"><label>Limiter Ceiling<span class="val" id="limiterVal">-1 dB</span></label>
+        <input type="range" id="limiter" min="-6" max="0" value="-1" step="0.1"></div>
+      <div class="mt-control"><label>Master Gain<span class="val" id="masterGainVal">0 dB</span></label>
+        <input type="range" id="masterGain" min="-12" max="12" value="0" step="0.5"></div>
+      <div class="mt-control"><label>Low Makeup<span class="val" id="makeupLowVal">0 dB</span></label>
+        <input type="range" id="makeupLow" min="0" max="12" value="0" step="0.5"></div>
+    </div>
+
+    <div class="mt-panel">
+      <h3>💾 Export Format</h3>
+      <div class="mt-control"><label>Bit Depth</label>
+        <select id="exportBitDepth" style="background:#0a0a12;color:#e6e1d5;
+          border:1px solid #2a2a3a;padding:8px;border-radius:8px;width:100%;">
+          <option value="16">16-bit (CD)</option>
+          <option value="24" selected>24-bit (Studio)</option>
+          <option value="32">32-bit float (Master)</option>
+        </select></div>
+      <div class="mt-control"><label>MP3 Bitrate</label>
+        <select id="exportMp3Kbps" style="background:#0a0a12;color:#e6e1d5;
+          border:1px solid #2a2a3a;padding:8px;border-radius:8px;width:100%;">
+          <option value="128">128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320" selected>320 kbps (Best)</option>
+        </select></div>
+      <div class="mt-control"><label><input type="checkbox" id="exportDither" checked> Apply TPDF Dither</label></div>
+    </div>
+  </div>
+
+  <!-- SIDECHAIN SECTION -->
+  <div class="mt-panel mt-section">
+    <div class="mt-section-title">🔗 Sidechain Compression (Kick → Bass Ducking)</div>
+    <div class="mt-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+      <div class="mt-control"><label>Sidechain Threshold<span class="val" id="scThresholdVal">-18 dB</span></label>
+        <input type="range" id="scThreshold" min="-60" max="0" value="-18" step="1"></div>
+      <div class="mt-control"><label>Sidechain Ratio<span class="val" id="scRatioVal">4:1</span></label>
+        <input type="range" id="scRatio" min="1" max="20" value="4" step="0.5"></div>
+      <div class="mt-control"><label>Attack<span class="val" id="scAttackVal">5 ms</span></label>
+        <input type="range" id="scAttack" min="1" max="100" value="5" step="1"></div>
+      <div class="mt-control"><label>Release<span class="val" id="scReleaseVal">150 ms</span></label>
+        <input type="range" id="scRelease" min="10" max="500" value="150" step="10"></div>
+    </div>
+    <div class="mt-actions">
+      <button class="mt-btn" id="scEnable">🔗 Enable Sidechain</button>
+      <button class="mt-btn" id="scDisable">⏹ Disable</button>
+      <button class="mt-btn" id="scSavePreset">💾 Save Preset</button>
+    </div>
+    <div style="color:#8a8478;font-size:.75rem;text-align:center;margin-top:8px;font-style:italic;">
+      Sidechain reduces bass volume when kick hits — classic EDM/pop technique.
+    </div>
+  </div>
+
+  <div class="mt-actions">
+    <button class="mt-btn gold" id="mtExportWav">⬇ Export WAV</button>
+    <button class="mt-btn" id="mtExportMp3">⬇ Export MP3 (with ID3)</button>
+    <button class="mt-btn" id="mtExportBoth">⬇ Export Both</button>
+    <button class="mt-btn" id="mtExportStems">📤 Export Stems</button>
+  </div>
+
+  <div class="mt-status" id="mtStatus">Ready · load a song to begin</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-metering.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-mastering.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-export-pro.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-sidechain.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+let engine = null, meters = null, chain = null;
+let currentPreset = null, currentBuffer = null;
+let isPlaying = false, sourceNode = null;
+let targetLUFS = -14;
+let sidechain = null;
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+
+    const ctx = engine.ctx;
+    const preMaster = ctx.createGain();
+    try { engine.master.disconnect(); } catch(e){}
+    preMaster.connect(engine.master);
+
+    chain = new OrriphaelMastering.MasteringChain(ctx, preMaster, engine.master);
+    meters = new OrriphaelMetering.MeterBank(ctx, chain.limiter);
+
+    wireUI();
+    startMeterLoop();
+    $('mtStatus').textContent = 'Ready — click 📂 Load Song to choose a preset';
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function showError(msg){
+  $('mtError').style.display = 'block';
+  $('mtError').textContent = '⚠ ' + msg;
+}
+
+function wireUI(){
+  // Target
+  document.querySelectorAll('.mt-target-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.mt-target-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      targetLUFS = parseFloat(btn.dataset.target);
+      autoMasterLUFS();
+    };
+  });
+
+  // EQ
+  ['eqLow','eqMid','eqHigh'].forEach(id => {
+    $(id).oninput = () => {
+      const v = parseFloat($(id).value);
+      $(id+'Val').textContent = v + ' dB';
+      if (chain){
+        if (id === 'eqLow') chain.setEqLow(v);
+        if (id === 'eqMid') chain.setEqMid(v);
+        if (id === 'eqHigh') chain.setEqHigh(v);
+      }
+    };
+  });
+
+  // Comp
+  ['compLow','compMid','compHigh'].forEach(id => {
+    $(id).oninput = () => {
+      const v = parseFloat($(id).value);
+      $(id+'Val').textContent = v + ' dB';
+      if (chain){
+        if (id === 'compLow') chain.setCompLow(v, 3);
+        if (id === 'compMid') chain.setCompMid(v, 3);
+        if (id === 'compHigh') chain.setCompHigh(v, 3);
+      }
+    };
+  });
+
+  $('limiter').oninput = () => {
+    const v = parseFloat($('limiter').value);
+    $('limiterVal').textContent = v + ' dB';
+    if (chain) chain.setLimiterThreshold(v);
+  };
+  $('masterGain').oninput = () => {
+    const v = parseFloat($('masterGain').value);
+    $('masterGainVal').textContent = v + ' dB';
+    if (chain) chain.setMasterGain(v);
+  };
+  $('makeupLow').oninput = () => {
+    const v = parseFloat($('makeupLow').value);
+    $('makeupLowVal').textContent = v + ' dB';
+    if (chain) chain.setMakeupLow(v);
+  };
+
+  // Sidechain
+  ['scThreshold','scRatio','scAttack','scRelease'].forEach(id => {
+    $(id).oninput = () => {
+      const v = parseFloat($(id).value);
+      if (id === 'scThreshold'){ $('scThresholdVal').textContent = v + ' dB'; if (sidechain) sidechain.setThreshold(v); }
+      if (id === 'scRatio'){ $('scRatioVal').textContent = v + ':1'; if (sidechain) sidechain.setRatio(v); }
+      if (id === 'scAttack'){ $('scAttackVal').textContent = v + ' ms'; if (sidechain) sidechain.setAttack(v / 1000); }
+      if (id === 'scRelease'){ $('scReleaseVal').textContent = v + ' ms'; if (sidechain) sidechain.setRelease(v / 1000); }
+    };
+  });
+
+  $('scEnable').onclick = () => {
+    if (!chain) return;
+    // Duck the bass output (approximate: duck the whole master for demo)
+    sidechain = new OrriphaelSidechain(engine.ctx, chain.sumBus, {
+      threshold: parseFloat($('scThreshold').value),
+      ratio: parseFloat($('scRatio').value),
+      attack: parseFloat($('scAttack').value) / 1000,
+      release: parseFloat($('scRelease').value) / 1000,
+    });
+    // Trigger from kick-like signal — for demo, tap the master analyser
+    sidechain.connectTrigger(engine.master);
+    $('mtStatus').textContent = '✅ Sidechain enabled';
+  };
+
+  $('scDisable').onclick = () => {
+    if (sidechain){ sidechain.dispose(); sidechain = null; $('mtStatus').textContent = 'Sidechain disabled'; }
+  };
+
+  $('scSavePreset').onclick = async () => {
+    try {
+      await fetch('/api/sidechain-presets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Sidechain ' + new Date().toLocaleTimeString(),
+          params: {
+            threshold: parseFloat($('scThreshold').value),
+            ratio: parseFloat($('scRatio').value),
+            attack: parseFloat($('scAttack').value) / 1000,
+            release: parseFloat($('scRelease').value) / 1000,
+          },
+        }),
+      });
+      $('mtStatus').textContent = '✅ Sidechain preset saved';
+    } catch(e){ showError(e.message); }
+  };
+
+  // Actions
+  $('mtLoadSong').onclick = loadSong;
+  $('mtPlay').onclick = playSong;
+  $('mtStop').onclick = stopPlayback;
+  $('mtAutoMaster').onclick = () => { resetMeters(); autoMasterLUFS(); };
+  $('mtReset').onclick = resetMeters;
+
+  $('mtExportWav').onclick = () => doExport('wav');
+  $('mtExportMp3').onclick = () => doExport('mp3');
+  $('mtExportBoth').onclick = () => doExport('both');
+  $('mtExportStems').onclick = () => doExport('stems');
+}
+
+async function loadSong(){
+  try {
+    const choice = prompt('Load preset?\n1 = Divine Spiral\n2 = Eternal Spiral Love Song\n3 = Ambient Starter\n4 = Custom JSON');
+    let preset = null, name = '';
+    if (choice === '1'){ const r = await fetch('/api/starter-packs/divine-spiral/data'); preset = await r.json(); name = 'Divine Spiral'; }
+    else if (choice === '2'){ const r = await fetch('/api/starter-packs/eternal-spiral-love-song/data'); preset = await r.json(); name = 'Love Song'; }
+    else if (choice === '3'){ const r = await fetch('/api/starter-packs/starter-ambient/data'); preset = await r.json(); name = 'Ambient'; }
+    else if (choice === '4'){
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = '.json';
+      const file = await new Promise(res => {
+        input.onchange = () => res(input.files[0]);
+        input.click();
+      });
+      if (!file) return;
+      preset = JSON.parse(await file.text());
+      name = file.name;
+    } else return;
+
+    currentPreset = preset;
+    $('mtStatus').textContent = `✅ Loaded: ${name} · ${preset.tracks.length} tracks · ${preset.bpm} BPM`;
+    await ensureRendered();
+  } catch(e){ showError(e.message); }
+}
+
+async function ensureRendered(){
+  if (currentBuffer) return currentBuffer;
+  if (!currentPreset) throw new Error('No preset loaded');
+
+  const bpm = currentPreset.bpm || 90;
+  const bars = Math.max(16, ...Object.values(currentPreset.scenes[currentPreset.currentScene] || {})
+    .map(p => Array.isArray(p) ? p.length : 0));
+  const durationSec = bars * 4 * (60 / bpm) + 3;
+
+  $('mtStatus').textContent = '⏳ Rendering…';
+  try {
+    currentBuffer = await renderBuffer(durationSec);
+    $('mtStatus').textContent = `✅ Rendered ${durationSec.toFixed(1)}s`;
+    return currentBuffer;
+  } catch(e){
+    $('mtStatus').textContent = '❌ ' + e.message;
+    throw e;
+  }
+}
+
+async function renderBuffer(durationSec){
+  const ctx = engine.ctx;
+  const offline = new OfflineAudioContext(2, Math.ceil(durationSec * ctx.sampleRate), ctx.sampleRate);
+
+  const masterGain = offline.createGain();
+  masterGain.gain.value = 0.8;
+
+  const limiter = offline.createDynamicsCompressor();
+  limiter.threshold.value = parseFloat($('limiter').value) || -1;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.1;
+
+  masterGain.connect(limiter);
+  limiter.connect(offline.destination);
+
+  const stepDur = (60 / currentPreset.bpm) / 4;
+  const scene = currentPreset.scenes[currentPreset.currentScene] || {};
+  const freqMap = { bass: 82.41, lead: 523.25, chords: 261.63, strings: 392.00, brass: 329.63, pad: 130.81, vox: 523.25 };
+
+  Object.keys(scene).forEach(trackId => {
+    const pattern = scene[trackId];
+    const track = currentPreset.tracks.find(t => t.id === trackId);
+    if (!pattern || !track) return;
+
+    pattern.forEach((cell, step) => {
+      if (!cell.on) return;
+      const when = step * stepDur;
+      const gain = (track.volume || 0.8) * (cell.vel || 1) * 0.25;
+      if (trackId === 'drums'){
+        const o = offline.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(60, when);
+        o.frequency.exponentialRampToValueAtTime(30, when + 0.15);
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(gain * 1.5, when + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.4);
+        o.connect(g); g.connect(masterGain); o.start(when); o.stop(when + 0.5);
+      } else {
+        const freq = (freqMap[trackId] || 261.63) * Math.pow(2, (cell.pitch || 0) / 12);
+        const o = offline.createOscillator(); o.type = trackId === 'bass' ? 'sawtooth' : 'sine';
+        o.frequency.value = freq;
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(gain, when + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.5);
+        o.connect(g); g.connect(masterGain); o.start(when); o.stop(when + 0.6);
+      }
+    });
+  });
+
+  return await offline.startRendering();
+}
+
+async function playSong(){
+  try {
+    const buffer = await ensureRendered();
+    if (isPlaying) stopPlayback();
+
+    const ctx = engine.ctx;
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    sourceNode = ctx.createBufferSource();
+    sourceNode.buffer = buffer;
+    sourceNode.connect(chain.input);
+    sourceNode.start();
+
+    isPlaying = true;
+    $('mtPlay').disabled = true;
+    $('mtStop').disabled = false;
+    $('mtStatus').textContent = '▶ Playing through chain…';
+    resetMeters();
+    sourceNode.onended = () => stopPlayback();
+  } catch(e){ showError(e.message); }
+}
+
+function stopPlayback(){
+  if (sourceNode){ try { sourceNode.stop(); } catch(e){} sourceNode = null; }
+  isPlaying = false;
+  $('mtPlay').disabled = false;
+  $('mtStop').disabled = true;
+  $('mtStatus').textContent = 'Stopped';
+}
+
+function resetMeters(){ if (meters) meters.reset(); }
+
+function startMeterLoop(){
+  function tick(){
+    if (!meters) return;
+    const s = meters.getSnapshot();
+    $('mtLUFS').textContent = isFinite(s.lufs) ? s.lufs.toFixed(1) : '—';
+    $('mtTP').textContent = isFinite(s.tp) ? s.tp.toFixed(1) + ' dB' : '—';
+    $('mtLRA').textContent = isFinite(s.lra) ? s.lra.toFixed(1) : '—';
+    $('mtCorr').textContent = isFinite(s.corr) ? s.corr.toFixed(2) : '—';
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+function computeBufferLUFS(buffer){
+  const numCh = buffer.numberOfChannels;
+  const sr = buffer.sampleRate;
+  const blockSize = Math.floor(0.4 * sr);
+  const totalBlocks = Math.floor(buffer.length / blockSize);
+  const blocks = [];
+  for (let b = 0; b < totalBlocks; b++){
+    let sum = 0;
+    for (let ch = 0; ch < numCh; ch++){
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < blockSize; i++){
+        const s = data[b * blockSize + i];
+        sum += s * s;
+      }
+    }
+    const ms = sum / (blockSize * numCh);
+    blocks.push({ lufs: -0.691 + 10 * Math.log10(ms + 1e-12), ms });
+  }
+  const above = blocks.filter(b => b.lufs > -70);
+  if (!above.length) return -Infinity;
+  const absMs = above.reduce((s, b) => s + b.ms, 0) / above.length;
+  const absLufs = -0.691 + 10 * Math.log10(absMs + 1e-12);
+  const valid = above.filter(b => b.lufs > absLufs - 10);
+  if (!valid.length) return absLufs;
+  const ms = valid.reduce((s, b) => s + b.ms, 0) / valid.length;
+  return -0.691 + 10 * Math.log10(ms + 1e-12);
+}
+
+async function autoMasterLUFS(){
+  if (!currentBuffer){ $('mtStatus').textContent = '⚠ Load a song first'; return; }
+  const lufs = computeBufferLUFS(currentBuffer);
+  const delta = targetLUFS - lufs;
+  const currentGain = parseFloat($('masterGain').value) || 0;
+  const newGain = Math.max(-24, Math.min(24, currentGain + delta));
+  $('masterGain').value = newGain.toFixed(1);
+  $('masterGainVal').textContent = newGain.toFixed(1) + ' dB';
+  if (chain) chain.setMasterGain(newGain);
+  $('mtStatus').textContent = `✅ Adjusted by ${delta > 0 ? '+' : ''}${delta.toFixed(1)} dB → target ${targetLUFS} LUFS`;
+  currentBuffer = null;
+  await ensureRendered();
+}
+
+async function doExport(format){
+  try {
+    const buffer = await ensureRendered();
+    const bitDepth = parseInt($('exportBitDepth').value);
+    const kbps = parseInt($('exportMp3Kbps').value);
+    const dither = $('exportDither').checked;
+    const stamp = Date.now();
+
+    if (format === 'wav' || format === 'both'){
+      const wav = OrriphaelExportPro.toWav(buffer, bitDepth, dither);
+      OrriphaelExportPro.download(wav, `mastered_${bitDepth}bit_${stamp}.wav`);
+      $('mtStatus').textContent = `✅ WAV (${bitDepth}-bit) downloaded`;
+    }
+    if (format === 'mp3' || format === 'both'){
+      const mp3 = OrriphaelExportPro.toMp3(buffer, kbps, {
+        title: 'Orriphael Master', artist: 'Orriphael', album: 'Divine Collection',
+      });
+      OrriphaelExportPro.download(mp3, `mastered_${kbps}kbps_${stamp}.mp3`);
+      $('mtStatus').textContent = `✅ MP3 (${kbps} kbps) with ID3 downloaded`;
+    }
+    if (format === 'stems'){
+      const ctx = engine.ctx;
+      const bands = {
+        low: { type: 'lowpass', freq: 200 },
+        mid: { type: 'bandpass', freq: 1000, Q: 1 },
+        high: { type: 'highpass', freq: 4000 },
+      };
+      const stems = {};
+      for (const [name, filter] of Object.entries(bands)){
+        const offline = new OfflineAudioContext(2, buffer.length, buffer.sampleRate);
+        const src = offline.createBufferSource(); src.buffer = buffer;
+        const f = offline.createBiquadFilter(); f.type = filter.type; f.frequency.value = filter.freq;
+        if (filter.Q) f.Q.value = filter.Q;
+        src.connect(f); f.connect(offline.destination); src.start();
+        stems[name] = await offline.startRendering();
+      }
+      const zip = await OrriphaelExportPro.exportStemsZip(stems, 'wav', bitDepth, kbps, {});
+      OrriphaelExportPro.download(zip, `stems_${stamp}.zip`);
+      $('mtStatus').textContent = `✅ ${Object.keys(stems).length} stems exported`;
+    }
+  } catch(e){ showError(e.message); }
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

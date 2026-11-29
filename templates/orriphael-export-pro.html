@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<title>Orriphael · Export Pro</title>
+<style>
+.ep-wrap{max-width:1100px;margin:0 auto;padding:16px}
+.ep-hero{text-align:center;padding:16px 0}
+.ep-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.ep-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.ep-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.ep-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;
+  padding:16px;margin-bottom:14px}
+.ep-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.ep-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.ep-grid{grid-template-columns:1fr}}
+.ep-field{margin:10px 0}
+.ep-field label{display:block;color:#aaa;font-size:.8rem;margin-bottom:4px}
+.ep-field input, .ep-field select{width:100%;background:#0a0a12;
+  border:1px solid #2a2a3a;color:#e6e1d5;border-radius:8px;
+  padding:8px 12px;font-size:.85rem}
+.ep-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px}
+.ep-btn:hover{border-color:var(--gold);color:var(--gold)}
+.ep-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.ep-btn:disabled{opacity:.4;cursor:not-allowed}
+.ep-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.ep-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.85rem;margin-top:12px;min-height:22px}
+.ep-info{color:#8a8478;font-size:.75rem;text-align:center;margin-top:8px;
+  font-style:italic;line-height:1.6}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ep-wrap">
+  <div class="ep-hero">
+    <h1>💾 Export Pro</h1>
+    <p>WAV · MP3 (with ID3) · FLAC · OGG — metadata-embedded, release-ready</p>
+  </div>
+
+  <div id="epError" class="ep-error" style="display:none;"></div>
+
+  <div class="ep-panel">
+    <h3>📂 Source</h3>
+    <div class="ep-field">
+      <label>Load from</label>
+      <select id="epSource">
+        <option value="preset">Preset (Starter Pack)</option>
+        <option value="file">JSON Project File</option>
+      </select>
+    </div>
+    <div class="ep-field">
+      <label>Preset</label>
+      <select id="epPreset">
+        <option value="divine-spiral">Divine Spiral</option>
+        <option value="eternal-spiral-love-song">Eternal Spiral of Us</option>
+        <option value="starter-ambient">Ambient Starter</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="ep-grid">
+    <div class="ep-panel">
+      <h3>🎵 Metadata (ID3)</h3>
+      <div class="ep-field">
+        <label>Title</label>
+        <input id="epTitle" value="Eternal Spiral of Us" placeholder="Song title">
+      </div>
+      <div class="ep-field">
+        <label>Artist</label>
+        <input id="epArtist" value="Orriphael" placeholder="Artist name">
+      </div>
+      <div class="ep-field">
+        <label>Album</label>
+        <input id="epAlbum" value="Divine Collection" placeholder="Album name">
+      </div>
+      <div class="ep-field">
+        <label>Year</label>
+        <input id="epYear" value="2026" placeholder="2026">
+      </div>
+      <div class="ep-field">
+        <label>Genre</label>
+        <input id="epGenre" value="Ambient" placeholder="Ambient">
+      </div>
+      <div class="ep-field">
+        <label>Composer</label>
+        <input id="epComposer" value="Racksson" placeholder="Composer name">
+      </div>
+      <div class="ep-field">
+        <label>Comment</label>
+        <input id="epComment" value="Divine Infinite Spiral of Creation" placeholder="Notes">
+      </div>
+    </div>
+
+    <div class="ep-panel">
+      <h3>⚙️ Format</h3>
+      <div class="ep-field">
+        <label>Output Format</label>
+        <select id="epFormat">
+          <option value="wav">WAV — Lossless</option>
+          <option value="mp3" selected>MP3 — Compressed</option>
+          <option value="flac">FLAC — Lossless compressed (fallback WAV)</option>
+          <option value="ogg">OGG Vorbis (optional)</option>
+        </select>
+      </div>
+      <div class="ep-field">
+        <label>WAV Bit Depth</label>
+        <select id="epBitDepth">
+          <option value="16">16-bit (CD)</option>
+          <option value="24" selected>24-bit (Studio)</option>
+          <option value="32">32-bit float (Master)</option>
+        </select>
+      </div>
+      <div class="ep-field">
+        <label>MP3 Bitrate</label>
+        <select id="epKbps">
+          <option value="128">128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320" selected>320 kbps (Best)</option>
+        </select>
+      </div>
+      <div class="ep-field">
+        <label><input type="checkbox" id="epDither" checked> Apply TPDF Dither (for 16/24-bit)</label>
+      </div>
+      <div class="ep-field">
+        <label>Render Duration (seconds)</label>
+        <input type="number" id="epDuration" value="60" min="10" max="600">
+      </div>
+    </div>
+  </div>
+
+  <div class="ep-actions">
+    <button class="ep-btn gold" id="epExport">⬇ Render & Export</button>
+    <button class="ep-btn" id="epExportStems">📤 Export Stems (ZIP)</button>
+    <button class="ep-btn" id="epPreview">▶ Preview</button>
+  </div>
+
+  <div class="ep-status" id="epStatus">Ready · choose source and format, then Export</div>
+  <div class="ep-info">
+    Metadata is embedded in MP3 (ID3v2.3).<br>
+    First export takes 10–30 seconds to render.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-mastering.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-export-pro.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+let engine = null;
+let currentBuffer = null;
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelExportPro) throw new Error('Export Pro not loaded');
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+    wireUI();
+    $('epStatus').textContent = 'Ready · click Render & Export';
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function showError(msg){
+  $('epError').style.display = 'block';
+  $('epError').textContent = '⚠ ' + msg;
+}
+
+async function loadPreset(){
+  const slug = $('epPreset').value;
+  try {
+    const r = await fetch('/api/starter-packs/' + slug + '/data');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch(e){
+    throw new Error('Preset load failed: ' + e.message);
+  }
+}
+
+function collectMetadata(){
+  return {
+    title: $('epTitle').value,
+    artist: $('epArtist').value,
+    album: $('epAlbum').value,
+    year: $('epYear').value,
+    genre: $('epGenre').value,
+    composer: $('epComposer').value,
+    comment: $('epComment').value,
+  };
+}
+
+async function renderBuffer(durationSec){
+  const preset = await loadPreset();
+  const bpm = preset.bpm || 90;
+  const bars = Math.max(16, ...Object.values(preset.scenes[preset.currentScene] || {})
+    .map(p => Array.isArray(p) ? p.length : 0));
+  const computedDuration = Math.max(durationSec, bars * 4 * (60 / bpm) + 3);
+
+  const onlineCtx = engine.ctx;
+  const offline = new OfflineAudioContext(2, Math.ceil(computedDuration * onlineCtx.sampleRate), onlineCtx.sampleRate);
+
+  // Master chain
+  const masterGain = offline.createGain();
+  masterGain.gain.value = 0.8;
+  const limiter = offline.createDynamicsCompressor();
+  limiter.threshold.value = -1;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.1;
+  masterGain.connect(limiter);
+  limiter.connect(offline.destination);
+
+  // Simple synth rendering
+  const stepDur = (60 / bpm) / 4;
+  const scene = preset.scenes[preset.currentScene] || {};
+  const trackFreqMap = {
+    bass: 82.41, lead: 523.25, chords: 261.63,
+    strings: 392.00, brass: 329.63, pad: 130.81, vox: 523.25,
+  };
+
+  Object.keys(scene).forEach(trackId => {
+    const pattern = scene[trackId];
+    const track = preset.tracks.find(t => t.id === trackId);
+    if (!pattern || !track) return;
+
+    pattern.forEach((cell, step) => {
+      if (!cell.on) return;
+      const when = step * stepDur;
+      const gain = (track.volume || 0.8) * (cell.vel || 1) * 0.25;
+
+      if (trackId === 'drums'){
+        const o = offline.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(60, when);
+        o.frequency.exponentialRampToValueAtTime(30, when + 0.15);
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(gain * 1.5, when + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.4);
+        o.connect(g); g.connect(masterGain);
+        o.start(when); o.stop(when + 0.5);
+      } else {
+        const freq = (trackFreqMap[trackId] || 261.63) * Math.pow(2, (cell.pitch || 0) / 12);
+        const o = offline.createOscillator();
+        o.type = trackId === 'bass' ? 'sawtooth' : 'sine';
+        o.frequency.value = freq;
+        const g = offline.createGain();
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(gain, when + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.5);
+        o.connect(g); g.connect(masterGain);
+        o.start(when); o.stop(when + 0.6);
+      }
+    });
+  });
+
+  return await offline.startRendering();
+}
+
+async function doExport(){
+  const btn = $('epExport');
+  btn.disabled = true;
+  try {
+    $('epStatus').textContent = '⏳ Rendering…';
+    if (!currentBuffer){
+      const duration = parseInt($('epDuration').value) || 60;
+      currentBuffer = await renderBuffer(duration);
+    }
+
+    const format = $('epFormat').value;
+    const metadata = collectMetadata();
+    const bitDepth = parseInt($('epBitDepth').value);
+    const kbps = parseInt($('epKbps').value);
+    const dither = $('epDither').checked;
+    const stamp = Date.now();
+    const safeTitle = metadata.title.replace(/[^a-z0-9]/gi, '_') || 'export';
+
+    let blob, ext;
+    if (format === 'wav'){
+      blob = OrriphaelExportPro.toWav(currentBuffer, bitDepth, dither);
+      ext = 'wav';
+    } else if (format === 'mp3'){
+      blob = OrriphaelExportPro.toMp3(currentBuffer, kbps, metadata);
+      ext = 'mp3';
+    } else if (format === 'flac'){
+      blob = await OrriphaelExportPro.toFlac(currentBuffer, bitDepth);
+      ext = 'wav';
+    } else if (format === 'ogg'){
+      blob = await OrriphaelExportPro.toOgg(currentBuffer, 0.7);
+      ext = 'ogg';
+    }
+
+    OrriphaelExportPro.download(blob, `${safeTitle}_${stamp}.${ext}`);
+    $('epStatus').textContent = `✅ Exported ${ext.toUpperCase()} — check your Downloads`;
+
+    // Log to server
+    fetch('/api/exports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: `${safeTitle}_${stamp}.${ext}`,
+        format: ext,
+        bit_depth: ext === 'wav' ? bitDepth : null,
+        kbps: ext === 'mp3' ? kbps : null,
+        size_bytes: blob.size,
+        source: 'export-pro',
+      }),
+    }).catch(() => {});
+  } catch(e){
+    showError(e.message);
+    $('epStatus').textContent = '❌ ' + e.message;
+  }
+  btn.disabled = false;
+}
+
+async function doExportStems(){
+  try {
+    $('epStatus').textContent = '⏳ Rendering stems…';
+    if (!currentBuffer){
+      const duration = parseInt($('epDuration').value) || 60;
+      currentBuffer = await renderBuffer(duration);
+    }
+    // Simple band-based stems
+    const ctx = engine.ctx;
+    const bands = {
+      low: { type: 'lowpass', freq: 200 },
+      mid: { type: 'bandpass', freq: 1000, Q: 1 },
+      high: { type: 'highpass', freq: 4000 },
+    };
+    const stems = {};
+    for (const [name, filter] of Object.entries(bands)){
+      const offline = new OfflineAudioContext(2, currentBuffer.length, currentBuffer.sampleRate);
+      const src = offline.createBufferSource();
+      src.buffer = currentBuffer;
+      const f = offline.createBiquadFilter();
+      f.type = filter.type;
+      f.frequency.value = filter.freq;
+      if (filter.Q) f.Q.value = filter.Q;
+      src.connect(f); f.connect(offline.destination);
+      src.start();
+      stems[name] = await offline.startRendering();
+    }
+    const format = $('epFormat').value === 'mp3' ? 'mp3' : 'wav';
+    const zip = await OrriphaelExportPro.exportStemsZip(
+      stems, format,
+      parseInt($('epBitDepth').value),
+      parseInt($('epKbps').value),
+      collectMetadata()
+    );
+    OrriphaelExportPro.download(zip, `stems_${Date.now()}.zip`);
+    $('epStatus').textContent = `✅ ${Object.keys(stems).length} stems exported as ZIP`;
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function wireUI(){
+  $('epSource').onchange = (e) => {
+    $('epPreset').disabled = e.target.value !== 'preset';
+  };
+  $('epExport').onclick = doExport;
+  $('epExportStems').onclick = doExportStems;
+  $('epPreview').onclick = () => {
+    if (!currentBuffer){
+      $('epStatus').textContent = '⏳ Render first';
+      return;
+    }
+    const src = engine.ctx.createBufferSource();
+    src.buffer = currentBuffer;
+    src.connect(engine.master);
+    src.start();
+    $('epStatus').textContent = '▶ Playing preview…';
+    src.onended = () => $('epStatus').textContent = 'Preview finished';
+  };
+  // Invalidate buffer when settings change
+  ['epPreset', 'epDuration', 'epFormat', 'epBitDepth', 'epKbps', 'epDither'].forEach(id => {
+    $(id).onchange = () => { currentBuffer = null; };
+  });
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

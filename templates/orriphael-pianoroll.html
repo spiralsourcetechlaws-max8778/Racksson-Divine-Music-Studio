@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Piano Roll</title>
+<style>
+.pr-wrap{max-width:1400px;margin:0 auto;padding:12px}
+.pr-hero{text-align:center;padding:10px 0}
+.pr-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px;font-size:1.4rem}
+.pr-hero p{color:#8a8478;margin:0;font-size:.8rem;font-family:monospace}
+.pr-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:10px 14px;border-radius:10px;margin:10px 0;font-family:monospace;font-size:.78rem}
+.pr-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:12px;
+  padding:10px 14px;margin:10px 0}
+.pr-btn{padding:8px 14px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.78rem;min-height:36px;
+  display:inline-flex;align-items:center;gap:5px}
+.pr-btn:hover{border-color:var(--gold);color:var(--gold)}
+.pr-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.pr-btn:disabled{opacity:.4;cursor:not-allowed}
+.pr-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:6px;padding:6px 10px;font-size:.78rem}
+.pr-input{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:6px;padding:6px 10px;font-size:.78rem;width:70px}
+.pr-canvas-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;
+  border:1px solid #2a2a3a;background:#0a0a12}
+#prCanvas{display:block;width:100%;cursor:crosshair}
+.pr-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.75rem;margin-top:10px;min-height:20px}
+.pr-help{color:#666;font-size:.7rem;text-align:center;margin-top:6px;line-height:1.6}
+.pr-help code{background:#14141e;padding:1px 6px;border-radius:4px;color:#ffd966}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pr-wrap">
+  <div class="pr-hero">
+    <h1>🎼 Piano Roll</h1>
+    <p>Click to add · drag to move · right-click to delete · Ctrl+Z to undo</p>
+  </div>
+
+  <div id="prError" class="pr-error" style="display:none;"></div>
+
+  <div class="pr-toolbar">
+    <select class="pr-select" id="prInstrument">
+      <option value="keys:Grand Piano">Grand Piano</option>
+      <option value="keys:Rhodes EP">Rhodes EP</option>
+      <option value="synth:Orriphael Prime">Orriphael Prime</option>
+      <option value="synth:Violet Flame">Violet Flame</option>
+      <option value="strings:Violin">Violin</option>
+      <option value="strings:Cello">Cello</option>
+      <option value="brass:Trumpet">Trumpet</option>
+      <option value="brass:Flute">Flute</option>
+      <option value="world:Kalimba">Kalimba</option>
+      <option value="pads:Warm Pad">Warm Pad</option>
+      <option value="leads:Supersaw Lead">Supersaw Lead</option>
+      <option value="tuned:Timpani">Timpani</option>
+      <option value="bass:808 Sub">808 Sub</option>
+    </select>
+
+    <label style="color:#8a8478;font-size:.72rem;">Bars
+      <input type="number" class="pr-input" id="prBars" value="8" min="1" max="64">
+    </label>
+
+    <label style="color:#8a8478;font-size:.72rem;">Snap
+      <select class="pr-select" id="prSnap" style="padding:4px 6px;">
+        <option value="1">1/32</option>
+        <option value="2">1/16</option>
+        <option value="4" selected>1/8</option>
+        <option value="8">1/4</option>
+        <option value="16">1/2</option>
+      </select>
+    </label>
+
+    <button class="pr-btn gold" id="prPlay">▶ Play</button>
+    <button class="pr-btn" id="prStop">⏹ Stop</button>
+    <button class="pr-btn" id="prClear">🗑 Clear</button>
+    <button class="pr-btn" id="prUndo">↶ Undo</button>
+    <button class="pr-btn" id="prRedo">↷ Redo</button>
+    <button class="pr-btn" id="prImport">📥 Import MIDI</button>
+    <button class="pr-btn" id="prExport">📤 Export SMF</button>
+    <button class="pr-btn" id="prSaveToScene">💾 Save to Scene</button>
+    <input type="file" id="prFile" accept=".mid,.midi" style="display:none;">
+  </div>
+
+  <div class="pr-canvas-wrap">
+    <canvas id="prCanvas" width="1400" height="500"></canvas>
+  </div>
+
+  <div class="pr-status" id="prStatus">Ready · click grid to add notes</div>
+  <div class="pr-help">
+    <code>Click</code> add · <code>Drag</code> move · <code>Right-click</code> delete ·
+    <code>Ctrl+drag</code> select · <code>Wheel</code> scroll ·
+    <code>Ctrl+Wheel</code> zoom · <code>Space</code> play
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-pianoroll.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-midi-import.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+let engine = null;
+let roll = null;
+let instrument = null;
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelPianoRoll) throw new Error('Piano Roll not loaded');
+
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+
+    const cv = $('prCanvas');
+    // Set proper size
+    const rect = cv.parentElement.getBoundingClientRect();
+    cv.width = rect.width;
+    cv.height = 500;
+
+    roll = new OrriphaelPianoRoll(cv, { bars: 8 });
+    loadInstrument();
+
+    wireUI();
+    $('prStatus').textContent = 'Ready · click grid to add notes';
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function showError(msg){
+  $('prError').style.display = 'block';
+  $('prError').textContent = '⚠ ' + msg;
+  console.error('[PianoRoll]', msg);
+}
+
+function loadInstrument(){
+  const sel = $('prInstrument').value;
+  const [cat, name] = sel.split(':');
+  try {
+    if (instrument && instrument.dispose) instrument.dispose();
+    instrument = OrriphaelInstruments.create(cat, name);
+    if (roll) roll.instrument = instrument;
+    $('prStatus').textContent = 'Instrument: ' + name;
+  } catch(e){
+    showError('Instrument failed: ' + e.message);
+  }
+}
+
+function wireUI(){
+  $('prInstrument').onchange = loadInstrument;
+
+  $('prBars').oninput = () => {
+    const bars = parseInt($('prBars').value) || 8;
+    if (roll){
+      roll.bars = bars;
+      roll.render();
+    }
+  };
+
+  $('prSnap').onchange = () => {
+    if (roll) roll.snap = parseInt($('prSnap').value);
+  };
+
+  $('prPlay').onclick = () => roll.play();
+  $('prStop').onclick = () => roll.stop();
+  $('prClear').onclick = () => {
+    if (confirm('Clear all notes?')) roll.clear();
+  };
+  $('prUndo').onclick = () => roll.undo();
+  $('prRedo').onclick = () => roll.redo();
+
+  $('prImport').onclick = () => $('prFile').click();
+
+  $('prFile').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      $('prStatus').textContent = '⏳ Parsing MIDI…';
+      const parsed = await OrriphaelMIDIImport.parseMidiFile(file);
+      roll.importNotes(parsed.notes);
+      $('prStatus').textContent = `✅ Imported ${parsed.notes.length} notes · ${parsed.tempoBPM.toFixed(1)} BPM`;
+    } catch(err){
+      showError('Import failed: ' + err.message);
+    }
+    e.target.value = '';
+  };
+
+  $('prExport').onclick = () => {
+    const notes = roll.exportNotes();
+    if (!notes.length){
+      $('prStatus').textContent = '⚠ No notes to export';
+      return;
+    }
+    // Convert to SMF
+    const smfNotes = notes.map(n => ({
+      midi: n.midi,
+      startSec: n.start * (60 / (engine.bpm * 4)),
+      durationSec: n.duration * (60 / (engine.bpm * 4)),
+      velocity: n.velocity,
+    }));
+    OrriphaelMIDI.exportSMF(smfNotes, engine.bpm, 'pianoroll_export.mid');
+    $('prStatus').textContent = '✅ Exported to SMF';
+  };
+
+  $('prSaveToScene').onclick = async () => {
+    const notes = roll.exportNotes();
+    if (!notes.length){
+      $('prStatus').textContent = '⚠ No notes';
+      return;
+    }
+    // Save as project
+    try {
+      const preset = {
+        name: 'Piano Roll ' + new Date().toLocaleTimeString(),
+        bpm: engine.bpm,
+        swing: 0,
+        patternLength: roll.totalSteps,
+        currentScene: 'A',
+        songMode: false,
+        songChain: ['A'],
+        tracks: [{
+          id: 'lead', label: 'Piano Roll Melody', instSpec: null,
+          freq: 523.25, volume: 0.8, pan: 0, muted: false,
+        }],
+        scenes: {
+          A: {
+            lead: notes.map(n => ({
+              on: true,
+              vel: n.velocity,
+              pitch: n.midi - 72,   // Relative to C5
+            })),
+          },
+        },
+        created: Date.now(),
+        version: '2.0',
+      };
+      const res = await fetch('/api/save-project', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(preset),
+      });
+      if (res.ok){
+        const data = await res.json();
+        $('prStatus').textContent = '✅ Saved: ' + (data.filename || data.id);
+      } else {
+        $('prStatus').textContent = '❌ Save failed';
+      }
+    } catch(err){
+      $('prStatus').textContent = '❌ ' + err.message;
+    }
+  };
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

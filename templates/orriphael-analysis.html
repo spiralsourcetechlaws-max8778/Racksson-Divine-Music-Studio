@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Orriphael · Analysis Console</title>
+<style>
+.an-wrap{max-width:1300px;margin:0 auto;padding:16px}
+.an-hero{text-align:center;padding:16px 0}
+.an-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.an-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.an-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.an-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:12px;margin:16px 0}
+.an-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px}
+.an-btn:hover{border-color:var(--gold);color:var(--gold)}
+.an-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.an-btn:disabled{opacity:.4;cursor:not-allowed}
+.an-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.an-grid{grid-template-columns:1fr}}
+.an-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;
+  padding:16px;margin-bottom:16px}
+.an-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;
+  font-size:1rem;display:flex;justify-content:space-between;align-items:center}
+.an-panel h3 .badge{font-size:.7rem;background:var(--gold);color:#000;
+  padding:2px 10px;border-radius:12px;font-family:monospace;font-weight:700}
+.an-spectrum{width:100%;height:180px;background:#050510;border-radius:12px;
+  border:1px solid #2a2a3a;display:block}
+.an-stat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.an-stat{background:#0a0a12;border:1px solid #2a2a3a;border-radius:10px;
+  padding:10px;text-align:center}
+.an-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:1.4rem;line-height:1.2}
+.an-stat .lbl{color:#666;font-size:.65rem;text-transform:uppercase;margin-top:2px;
+  letter-spacing:.5px}
+.an-chroma{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:8px}
+.an-chroma-bar{background:#0a0a12;border-radius:3px;position:relative;
+  height:80px;overflow:hidden;border:1px solid #2a2a3a}
+.an-chroma-bar .fill{position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(to top,#d4af37,#ffd966);
+  transition:height .1s}
+.an-chroma-bar .label{position:absolute;top:2px;left:0;right:0;
+  text-align:center;font-size:.6rem;color:#8a8478;font-weight:700;z-index:1}
+.an-gonio{width:100%;aspect-ratio:1;max-width:340px;margin:0 auto;
+  background:#050510;border-radius:50%;border:1px solid #2a2a3a;display:block}
+.an-ref-item{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:10px;
+  padding:8px 12px;margin:6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.an-ref-item .name{color:var(--gold);font-weight:600;flex:1;font-size:.85rem;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-ref-item .meta{color:#8a8478;font-size:.7rem;font-family:monospace}
+.an-ref-item button{padding:4px 10px;border-radius:14px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;cursor:pointer;font-size:.7rem}
+.an-ref-item button:hover{border-color:var(--gold);color:var(--gold)}
+.an-dropzone{border:2px dashed #2a2a3a;border-radius:12px;padding:20px;
+  text-align:center;color:#8a8478;font-size:.85rem;cursor:pointer;transition:.15s}
+.an-dropzone:hover,.an-dropzone.drag{border-color:var(--gold);background:rgba(212,175,55,0.05)}
+.an-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.85rem;margin-top:12px;min-height:22px}
+.an-key-display{text-align:center;padding:12px;background:linear-gradient(160deg,#1a1a28,#0a0a12);
+  border-radius:12px;border:1px solid #d4af37;margin:8px 0}
+.an-key-display .key{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:1.8rem;font-weight:700}
+.an-key-display .conf{color:#8a8478;font-size:.72rem;margin-top:4px;font-family:monospace}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="an-wrap">
+  <div class="an-hero">
+    <h1>🔬 Analysis Console</h1>
+    <p>Spectrum · BPM · Key · Goniometer · Reference A/B</p>
+  </div>
+
+  <div id="anError" class="an-error" style="display:none;"></div>
+
+  <div class="an-toolbar">
+    <button class="an-btn gold" id="anStart">▶ Start Analysis</button>
+    <button class="an-btn" id="anStop" disabled>⏹ Stop</button>
+    <button class="an-btn" id="anReset">↺ Reset</button>
+    <span style="margin-left:auto;color:#8a8478;font-size:.75rem;font-family:monospace;">
+      Source: <span id="anSource">Master Bus</span>
+    </span>
+  </div>
+
+  <div class="an-grid">
+    <div>
+      <div class="an-panel">
+        <h3>📊 Spectrum Analyzer <span class="badge">FFT 4096</span></h3>
+        <canvas class="an-spectrum" id="anSpectrum" width="800" height="180"></canvas>
+      </div>
+
+      <div class="an-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="an-panel">
+          <h3>🥁 Tempo Detection</h3>
+          <div class="an-stat-row">
+            <div class="an-stat">
+              <div class="num" id="anBPM">—</div>
+              <div class="lbl">BPM</div>
+            </div>
+            <div class="an-stat">
+              <div class="num" id="anConf">—</div>
+              <div class="lbl">Confidence</div>
+            </div>
+          </div>
+        </div>
+        <div class="an-panel">
+          <h3>🎼 Key Detection</h3>
+          <div class="an-key-display">
+            <div class="key" id="anKey">—</div>
+            <div class="conf" id="anKeyScore">Krumhansl-Schmuckler</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="an-panel">
+        <h3>🎵 Chromagram</h3>
+        <div class="an-chroma" id="anChroma"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="an-panel">
+        <h3>🎯 Stereo Field</h3>
+        <canvas class="an-gonio" id="anGonio" width="340" height="340"></canvas>
+        <div class="an-stat-row" style="grid-template-columns:1fr;">
+          <div class="an-stat">
+            <div class="num" id="anCorr">—</div>
+            <div class="lbl">Correlation</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="an-panel">
+        <h3>🎚 Reference A/B <span class="badge">--</span></h3>
+        <div class="an-dropzone" id="anDropZone">
+          📁 Drop a reference track (MP3/WAV)<br>
+          <span style="font-size:.72rem;opacity:.7;">or click to browse</span>
+        </div>
+        <input type="file" id="anRefFile" accept="audio/*" multiple style="display:none;">
+        <div id="anRefList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="an-status" id="anStatus">Ready · click ▶ Start Analysis to begin</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-analysis.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+
+let engine = null;
+let spectrum = null;
+let bpm = null;
+let keyD = null;
+let gonio = null;
+let refComp = null;
+let running = false;
+
+function showError(msg){
+  $('anError').style.display = 'block';
+  $('anError').textContent = '⚠ ' + msg;
+  console.error('[Analysis]', msg);
+}
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelAnalysis) throw new Error('Analysis module not loaded');
+
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+
+    buildChromaDisplay();
+    wireToolbar();
+    wireReferenceDropZone();
+
+    $('anStatus').textContent = 'Ready · click ▶ Start Analysis';
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function buildChromaDisplay(){
+  const c = $('anChroma');
+  const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  c.innerHTML = '';
+  NOTES.forEach(n => {
+    const bar = document.createElement('div');
+    bar.className = 'an-chroma-bar';
+    bar.innerHTML = `
+      <div class="label">${n}</div>
+      <div class="fill" data-note="${n}" style="height:0%"></div>
+    `;
+    c.appendChild(bar);
+  });
+}
+
+function wireToolbar(){
+  $('anStart').onclick = async () => {
+    try {
+      if (running) return;
+      await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+
+      const ctx = engine.ctx;
+      if (ctx.state === 'suspended') await ctx.resume();
+
+      const source = engine.master;
+
+      // Instantiate analyzers
+      spectrum = new OrriphaelAnalysis.SpectrumAnalyzer(ctx, source, $('anSpectrum'));
+      bpm = new OrriphaelAnalysis.BPMDetector(ctx, source);
+      keyD = new OrriphaelAnalysis.KeyDetector(ctx, source);
+      gonio = new OrriphaelAnalysis.Goniometer(ctx, source, $('anGonio'));
+      refComp = new OrriphaelAnalysis.ReferenceComparison(ctx);
+
+      running = true;
+      $('anStart').disabled = true;
+      $('anStop').disabled = false;
+      $('anStatus').textContent = '● Analyzing master bus · play something to feed the analysis';
+
+      startUIUpdates();
+    } catch(e){
+      showError(e.message);
+    }
+  };
+
+  $('anStop').onclick = () => {
+    stopAnalysis();
+  };
+
+  $('anReset').onclick = () => {
+    if (bpm) bpm.reset();
+    if (keyD) keyD.reset();
+    updateUI({ bpm: 0, confidence: 0, key: '—', chroma: new Array(12).fill(0), corr: 0 });
+    $('anStatus').textContent = 'Reset';
+  };
+}
+
+function stopAnalysis(){
+  if (spectrum) spectrum.dispose();
+  if (bpm) bpm.dispose();
+  if (keyD) keyD.dispose();
+  if (gonio) gonio.dispose();
+  running = false;
+  $('anStart').disabled = false;
+  $('anStop').disabled = true;
+  $('anStatus').textContent = 'Stopped';
+}
+
+function startUIUpdates(){
+  function tick(){
+    if (!running) return;
+    const bpmVal = bpm ? bpm.getBPM() : 0;
+    const conf = bpm ? bpm.getConfidence() : 0;
+    const keyVal = keyD ? keyD.getKey() : '—';
+    const keyScore = keyD ? keyD.getScore() : 0;
+    const chroma = keyD ? keyD.getChroma() : new Array(12).fill(0);
+
+    // Update BPM
+    $('anBPM').textContent = bpmVal > 0 ? bpmVal.toFixed(1) : '—';
+    $('anConf').textContent = conf > 0 ? (conf * 100).toFixed(0) + '%' : '—';
+
+    // Update key
+    $('anKey').textContent = keyVal;
+    $('anKeyScore').textContent = keyScore > -1 ? 'Score: ' + keyScore.toFixed(2) : 'Krumhansl-Schmuckler';
+
+    // Chroma
+    const maxC = Math.max(...chroma, 1e-9);
+    const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    NOTES.forEach((n, i) => {
+      const el = document.querySelector(`[data-note="${n}"]`);
+      if (el){
+        const h = (chroma[i] / maxC) * 100;
+        el.style.height = Math.max(0, Math.min(100, h)) + '%';
+      }
+    });
+
+    // Correlation
+    if (gonio){
+      // Use stereo correlation from engine master analyser (simple)
+      const snap = computeCorrelation();
+      $('anCorr').textContent = snap.toFixed(2);
+    }
+
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+function computeCorrelation(){
+  if (!gonio) return 0;
+  const L = new Float32Array(gonio.analyserL.fftSize);
+  const R = new Float32Array(gonio.analyserR.fftSize);
+  gonio.analyserL.getFloatTimeDomainData(L);
+  gonio.analyserR.getFloatTimeDomainData(R);
+  let sLR = 0, sLL = 0, sRR = 0;
+  for (let i = 0; i < L.length; i++){
+    sLR += L[i] * R[i];
+    sLL += L[i] * L[i];
+    sRR += R[i] * R[i];
+  }
+  const denom = Math.sqrt(sLL * sRR);
+  return denom > 1e-9 ? sLR / denom : 0;
+}
+
+function wireReferenceDropZone(){
+  const dz = $('anDropZone');
+  const fi = $('anRefFile');
+
+  dz.onclick = () => fi.click();
+
+  dz.ondragover = (e) => {
+    e.preventDefault();
+    dz.classList.add('drag');
+  };
+  dz.ondragleave = () => dz.classList.remove('drag');
+  dz.ondrop = async (e) => {
+    e.preventDefault();
+    dz.classList.remove('drag');
+    await handleReferenceFiles(e.dataTransfer.files);
+  };
+
+  fi.onchange = async () => {
+    await handleReferenceFiles(fi.files);
+    fi.value = '';
+  };
+}
+
+async function handleReferenceFiles(files){
+  if (!refComp && engine){
+    refComp = new OrriphaelAnalysis.ReferenceComparison(engine.ctx);
+  }
+  if (!refComp){
+    showError('Analysis not started — click ▶ Start Analysis first');
+    return;
+  }
+
+  for (const file of files){
+    try {
+      $('anStatus').textContent = '⏳ Loading ' + file.name + '…';
+      const info = await refComp.loadReference(file.name, file);
+      $('anStatus').textContent = `✅ Loaded ${info.name}: ${info.lufs.toFixed(1)} LUFS, ${info.tp.toFixed(1)} dBTP`;
+      renderRefList();
+    } catch(e){
+      showError('Load failed: ' + e.message);
+    }
+  }
+}
+
+function renderRefList(){
+  if (!refComp) return;
+  const list = $('anRefList');
+  const refs = refComp.listReferences();
+  list.innerHTML = '';
+  refs.forEach(ref => {
+    const el = document.createElement('div');
+    el.className = 'an-ref-item';
+    el.innerHTML = `
+      <span class="name">🎵 ${ref.name}</span>
+      <span class="meta">${ref.lufs.toFixed(1)} LUFS · ${ref.tp.toFixed(1)} dBTP</span>
+      <button data-play="${ref.name}">▶</button>
+      <button data-del="${ref.name}">🗑</button>
+    `;
+    el.querySelector('[data-play]').onclick = async () => {
+      await refComp.playReference(ref.name);
+    };
+    el.querySelector('[data-del]').onclick = () => {
+      refComp.removeReference(ref.name);
+      renderRefList();
+    };
+    list.appendChild(el);
+  });
+}
+
+function updateUI(state){
+  if (state.bpm != null) $('anBPM').textContent = state.bpm > 0 ? state.bpm.toFixed(1) : '—';
+  if (state.confidence != null) $('anConf').textContent = state.confidence > 0 ? (state.confidence*100).toFixed(0)+'%' : '—';
+  if (state.key != null) $('anKey').textContent = state.key;
+  if (state.chroma){
+    const maxC = Math.max(...state.chroma, 1e-9);
+    const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    NOTES.forEach((n, i) => {
+      const el = document.querySelector(`[data-note="${n}"]`);
+      if (el) el.style.height = ((state.chroma[i] / maxC) * 100) + '%';
+    });
+  }
+  if (state.corr != null) $('anCorr').textContent = state.corr.toFixed(2);
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

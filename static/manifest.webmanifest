@@ -1,7 +1,7 @@
 {
   "name": "Orriphael · Divine Music Studio",
   "short_name": "Orriphael",
-  "description": "133 instrument engines · full web DAW · chakra-tuned sound",
+  "description": "133 instrument engines · mastering · automation · analysis · MIDI · full web DAW",
   "start_url": "/orriphael-dashboard",
   "scope": "/",
   "display": "standalone",
@@ -10,14 +10,15 @@
   "theme_color": "#d4af37",
   "categories": ["music", "productivity", "entertainment"],
   "icons": [
-    {"src":"/static/racksson_assets/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"/static/racksson_assets/icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
-    {"src":"/static/racksson_assets/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"maskable"}
+    {"src": "/static/racksson_assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/racksson_assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/static/racksson_assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"}
   ],
   "shortcuts": [
-    {"name":"Instrument Lab","url":"/orriphael-lab","description":"133 engines"},
-    {"name":"Recorder","url":"/orriphael-recorder","description":"Capture takes"},
-    {"name":"Arranger","url":"/orriphael-arranger","description":"Build a song"},
-    {"name":"Mixer","url":"/orriphael","description":"16-channel mixer"}
+    {"name": "Instrument Lab", "url": "/orriphael-lab", "description": "133 engines"},
+    {"name": "Mastering", "url": "/orriphael-mastering", "description": "LUFS · True Peak · Limiter"},
+    {"name": "Analysis", "url": "/orriphael-analysis", "description": "Spectrum · BPM · Key"},
+    {"name": "MIDI", "url": "/orriphael-midi", "description": "Web MIDI controller"},
+    {"name": "Downloads", "url": "/orriphael-downloads", "description": "All exports"}
   ]
 }

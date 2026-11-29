@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+.au-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.au-hero{text-align:center;padding:16px 0}
+.au-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
+.au-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.au-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.au-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;padding:12px}
+.au-btn{padding:8px 16px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.8rem;min-height:38px}
+.au-btn:hover{border-color:var(--gold);color:var(--gold)}
+.au-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.au-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.au-btn:disabled{opacity:.4;cursor:not-allowed}
+.au-lanes{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.au-lane{background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:10px;transition:.15s}
+.au-lane.active{border-color:var(--gold);box-shadow:0 0 12px rgba(212,175,55,.2)}
+.au-lane-header{display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:6px;flex-wrap:wrap;gap:8px}
+.au-lane-name{color:var(--gold);font-weight:600;font-size:.85rem}
+.au-lane-value{color:#ffd966;font-family:monospace;font-size:.75rem}
+.au-lane-canvas{width:100%;height:80px;background:#0a0a12;border-radius:8px;
+  border:1px solid #2a2a3a;cursor:crosshair;display:block}
+.au-lane-tools{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.au-mini{padding:4px 8px;border-radius:8px;background:#0f0f1a;
+  border:1px solid #2a2a3a;color:#aaa;cursor:pointer;font-size:.68rem;font-weight:600}
+.au-mini:hover{border-color:var(--gold);color:var(--gold)}
+.au-mini.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.au-status{color:#8a8478;text-align:center;font-family:monospace;
+  font-size:.85rem;margin-top:12px;min-height:22px}
+.au-presets{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.au-preset{padding:6px 12px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#aaa;font-size:.75rem;font-weight:600;cursor:pointer}
+.au-preset:hover{border-color:var(--gold);color:var(--gold)}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="au-wrap">
+  <div class="au-hero">
+    <h1>📈 Automation Editor</h1>
+    <p>Draw curves · shape dynamics · schedule parameter changes over time</p>
+  </div>
+
+  <div id="auError" class="au-error" style="display:none;"></div>
+
+  <div class="au-toolbar">
+    <button class="au-btn gold" id="auPlay">▶ Play with Automation</button>
+    <button class="au-btn" id="auStop" disabled>⏹ Stop</button>
+    <button class="au-btn" id="auSave">💾 Save</button>
+    <button class="au-btn" id="auLoad">📂 Load</button>
+    <button class="au-btn" id="auExport">⬇ Export JSON</button>
+    <button class="au-btn danger" id="auClearAll">🗑 Clear All</button>
+  </div>
+
+  <div class="au-presets">
+    <span style="color:#8a8478;font-size:.75rem;align-self:center;">Quick shapes:</span>
+    <button class="au-preset" data-shape="buildUp">📈 Build-Up</button>
+    <button class="au-preset" data-shape="fadeOut">📉 Fade-Out</button>
+    <button class="au-preset" data-shape="wave">〰️ Wave</button>
+    <button class="au-preset" data-shape="stepLadder">🪜 Step Ladder</button>
+    <button class="au-preset" data-shape="random">🎲 Random</button>
+  </div>
+
+  <div class="au-lanes" id="auLanes"></div>
+
+  <div class="au-status" id="auStatus">Ready · click a lane canvas to add points · drag to reposition</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-automation.js') }}"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+let engine = null;
+let autoMgr = null;
+let durationSec = 60;
+let activeLaneId = null;
+
+async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('Engine not loaded');
+    if (!window.OrriphaelAutomation) throw new Error('Automation not loaded');
+
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+    engine = window.Orriphael;
+    autoMgr = window.Automation;
+
+    buildLanes();
+    wireToolbar();
+    $('auStatus').textContent = `Ready · ${autoMgr.getAllLanes().length} lanes · click canvas to add points`;
+  } catch(e){
+    showError(e.message);
+  }
+}
+
+function showError(msg){
+  $('auError').style.display = 'block';
+  $('auError').textContent = '⚠ ' + msg;
+}
+
+function buildLanes(){
+  const container = $('auLanes');
+  container.innerHTML = '';
+  autoMgr.getAllLanes().forEach(lane => {
+    const el = document.createElement('div');
+    el.className = 'au-lane';
+    el.dataset.id = lane.id;
+    el.innerHTML = `
+      <div class="au-lane-header">
+        <div>
+          <div class="au-lane-name">${lane.name}</div>
+          <div class="au-lane-value" id="val-${lane.id}">${lane.lane.defaultValue} ${lane.unit}</div>
+        </div>
+        <button class="au-mini active" data-toggle="${lane.id}">Enabled</button>
+      </div>
+      <canvas class="au-lane-canvas" id="canvas-${lane.id}"
+              width="800" height="80" data-lane="${lane.id}"></canvas>
+      <div class="au-lane-tools">
+        <button class="au-mini" data-clear="${lane.id}">🗑 Clear</button>
+        <button class="au-mini" data-snap="${lane.id}">📐 Snap</button>
+        <button class="au-mini" data-select="${lane.id}">🎯 Focus</button>
+      </div>
+    `;
+    container.appendChild(el);
+    drawLane(lane);
+    wireLaneEvents(lane);
+  });
+}
+
+function wireLaneEvents(lane){
+  const canvas = $(`canvas-${lane.id}`);
+  const toggle = document.querySelector(`[data-toggle="${lane.id}"]`);
+  const clear = document.querySelector(`[data-clear="${lane.id}"]`);
+  const select = document.querySelector(`[data-select="${lane.id}"]`);
+
+  toggle.onclick = () => {
+    lane.lane.enabled = !lane.lane.enabled;
+    toggle.classList.toggle('active', lane.lane.enabled);
+    toggle.textContent = lane.lane.enabled ? 'Enabled' : 'Disabled';
+    drawLane(lane);
+  };
+
+  clear.onclick = () => {
+    lane.lane.clear();
+    drawLane(lane);
+  };
+
+  select.onclick = () => {
+    document.querySelectorAll('.au-lane').forEach(el => el.classList.remove('active'));
+    canvas.closest('.au-lane').classList.add('active');
+    activeLaneId = lane.id;
+  };
+
+  // Click to add point
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = 1 - (e.clientY - rect.top) / rect.height;
+    const time = x * durationSec;
+    const value = lane.min + y * (lane.max - lane.min);
+    lane.lane.addPoint(time, value, 'linear');
+    drawLane(lane);
+    $(`val-${lane.id}`).textContent = value.toFixed(1) + ' ' + lane.unit;
+  });
+
+  // Drag point
+  let dragIdx = null;
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = 1 - (e.clientY - rect.top) / rect.height;
+    // Find closest point within tolerance
+    let best = -1, bestDist = Infinity;
+    lane.lane.points.forEach((p, i) => {
+      const px = p.time / durationSec;
+      const py = (p.value - lane.min) / (lane.max - lane.min);
+      const d = Math.hypot((px - x) * 800, (py - y) * 80);
+      if (d < 15 && d < bestDist){ best = i; bestDist = d; }
+    });
+    if (best >= 0) dragIdx = best;
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (dragIdx == null) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = 1 - (e.clientY - rect.top) / rect.height;
+    const pt = lane.lane.points[dragIdx];
+    if (pt){
+      pt.time = Math.max(0, Math.min(durationSec, x * durationSec));
+      pt.value = lane.min + Math.max(0, Math.min(1, y)) * (lane.max - lane.min);
+      drawLane(lane);
+    }
+  });
+
+  canvas.addEventListener('mouseup', () => { dragIdx = null; });
+  canvas.addEventListener('mouseleave', () => { dragIdx = null; });
+
+  // Right-click to remove
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = 1 - (e.clientY - rect.top) / rect.height;
+    let best = -1, bestDist = Infinity;
+    lane.lane.points.forEach((p, i) => {
+      const px = p.time / durationSec;
+      const py = (p.value - lane.min) / (lane.max - lane.min);
+      const d = Math.hypot((px - x) * 800, (py - y) * 80);
+      if (d < 15 && d < bestDist){ best = i; bestDist = d; }
+    });
+    if (best >= 0){
+      lane.lane.removePoint(best);
+      drawLane(lane);
+    }
+  });
+}
+
+function drawLane(lane){
+  const canvas = $(`canvas-${lane.id}`);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.fillStyle = '#0a0a12';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#2a2a3a';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 8; i++){
+    const x = (W * i) / 8;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+
+  if (!lane.lane.enabled){
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+
+  // Curve
+  if (lane.lane.points.length > 0){
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const pts = lane.lane.points;
+    for (let i = 0; i < pts.length; i++){
+      const x = (pts[i].time / durationSec) * W;
+      const y = H - ((pts[i].value - lane.min) / (lane.max - lane.min)) * H;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Fill under curve
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, 'rgba(212,175,55,0.25)');
+    grad.addColorStop(1, 'rgba(212,175,55,0.02)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Points
+    pts.forEach(p => {
+      const x = (p.time / durationSec) * W;
+      const y = H - ((p.value - lane.min) / (lane.max - lane.min)) * H;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd966';
+      ctx.fill();
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+  }
+}
+
+function wireToolbar(){
+  $('auPlay').onclick = async () => {
+    try {
+      await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+
+      // Bind automation to engine
+      autoMgr.bind('volume', engine.master ? engine.master.gain : null);
+
+      // Apply automation
+      autoMgr.start(durationSec);
+
+      $('auPlay').disabled = true;
+      $('auStop').disabled = false;
+      $('auStatus').textContent = '▶ Playing automation · timeline advancing…';
+
+      // Update UI values during playback
+      autoMgr.onTick = (laneId, value, t) => {
+        const lane = autoMgr.getLane(laneId);
+        if (lane){
+          const el = $(`val-${laneId}`);
+          if (el) el.textContent = value.toFixed(1) + ' ' + lane.unit;
+        }
+      };
+    } catch(e){
+      showError('Play failed: ' + e.message);
+    }
+  };
+
+  $('auStop').onclick = () => {
+    autoMgr.stop();
+    $('auPlay').disabled = false;
+    $('auStop').disabled = true;
+    $('auStatus').textContent = 'Stopped';
+  };
+
+  $('auSave').onclick = () => {
+    autoMgr.saveToStorage();
+    $('auStatus').textContent = '✅ Saved to browser storage';
+  };
+
+  $('auLoad').onclick = () => {
+    try {
+      const raw = localStorage.getItem('orriphael-automation-v1');
+      if (!raw){ $('auStatus').textContent = 'No saved automation'; return; }
+      autoMgr.deserialize(JSON.parse(raw));
+      buildLanes();
+      $('auStatus').textContent = '✅ Loaded from storage';
+    } catch(e){
+      showError('Load failed: ' + e.message);
+    }
+  };
+
+  $('auExport').onclick = () => {
+    const blob = new Blob([JSON.stringify(autoMgr.serialize(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `automation_${Date.now()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $('auStatus').textContent = '✅ Exported JSON';
+  };
+
+  $('auClearAll').onclick = () => {
+    if (!confirm('Clear all automation?')) return;
+    autoMgr.clearAll();
+    buildLanes();
+    $('auStatus').textContent = '🗑 Cleared all automation';
+  };
+
+  document.querySelectorAll('.au-preset').forEach(btn => {
+    btn.onclick = () => {
+      const shape = btn.dataset.shape;
+      const targetLaneId = activeLaneId || 'volume';
+      const lane = autoMgr.getLane(targetLaneId);
+      if (!lane) return;
+
+      const laneData = lane.lane;
+      if (shape === 'buildUp') OrriphaelAutomation.ShapePresets.buildUp(laneData, durationSec);
+      else if (shape === 'fadeOut') OrriphaelAutomation.ShapePresets.fadeOut(laneData, durationSec);
+      else if (shape === 'wave') OrriphaelAutomation.ShapePresets.wave(laneData, durationSec, 4);
+      else if (shape === 'stepLadder') OrriphaelAutomation.ShapePresets.stepLadder(laneData, durationSec, 8);
+      else if (shape === 'random') OrriphaelAutomation.ShapePresets.random(laneData, durationSec, 12);
+
+      drawLane(lane);
+      $('auStatus').textContent = `✨ Applied "${shape}" to ${lane.name}`;
+    };
+  });
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else boot();
+})();
+</script>
+{% endblock %}

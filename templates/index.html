@@ -1,56 +1,85 @@
 {% extends "base.html" %}
 {% block content %}
+
 <section style="text-align:center;padding:50px 20px;">
   <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;font-size:clamp(2rem,5vw,3.2rem);margin-bottom:8px;">∞ Orriphael</h1>
   <p style="color:#bdb7a8;max-width:620px;margin:0 auto 8px;font-size:1.05rem;">
-    133 instrument engines · full web DAW · chakra-tuned sound
+    133 instrument engines · mastering · automation · analysis · MIDI · full web DAW
   </p>
   <p style="color:#8a8478;font-family:'JetBrains Mono',monospace;font-size:.85rem;">
     ∞ · Awaken · Create · Ascend · ∞
   </p>
   <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:28px;">
-    <a href="{{ url_for('orriphael_lab') }}" class="btn gold">🎹 Open Instrument Lab</a>
-    <a href="{{ url_for('orriphael_dashboard') }}" class="btn">✨ Dashboard</a>
-    <a href="{{ url_for('orriphael_arranger') }}" class="btn">🎼 Arranger</a>
-    <a href="{{ url_for('orriphael_drums') }}" class="btn">🥁 Drums</a>
+    <a href="{{ url_for('orriphael_dashboard') }}" class="btn gold">✨ Open Dashboard</a>
+    <a href="{{ url_for('orriphael_lab') }}" class="btn">🎹 Instrument Lab</a>
+    <a href="{{ url_for('orriphael_mastering') }}" class="btn">🎼 Mastering</a>
+    <a href="{{ url_for('orriphael_analysis') }}" class="btn">🔬 Analysis</a>
   </div>
 </section>
 
 <section style="max-width:1200px;margin:40px auto;padding:0 20px;">
-  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎼 Instruments — Click to Play</h2>
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎼 Instruments</h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
-    <a href="{{ url_for('orriphael_keys') }}" class="module-card"><div style="font-size:1.8rem;">🎹</div><h3>Keys</h3><p>Piano · Rhodes · Organ · Mellotron</p></a>
-    <a href="{{ url_for('orriphael_strings') }}" class="module-card"><div style="font-size:1.8rem;">🎻</div><h3>Strings</h3><p>Violin · Cello · Guitars · Sitar · Koto</p></a>
-    <a href="{{ url_for('orriphael_brass') }}" class="module-card"><div style="font-size:1.8rem;">🎺</div><h3>Brass + Woodwinds</h3><p>Trumpet · Sax · Flute · Clarinet</p></a>
-    <a href="/orriphael-lab?cat=leads" class="module-card"><div style="font-size:1.8rem;">⚡</div><h3>Leads</h3><p>Supersaw · Square · Sine · Portamento</p></a>
-    <a href="/orriphael-lab?cat=tuned" class="module-card"><div style="font-size:1.8rem;">🔔</div><h3>Tuned Percussion</h3><p>Timpani · Xylophone · Marimba · Vibraphone</p></a>
-    <a href="/orriphael-lab?cat=worldperc" class="module-card"><div style="font-size:1.8rem;">🪘</div><h3>World Percussion</h3><p>Tabla · Djembe · Congas · Handpan</p></a>
-    <a href="/orriphael-lab?cat=pads" class="module-card"><div style="font-size:1.8rem;">🌫</div><h3>Pads</h3><p>Warm · Glass · Sweep · Choir</p></a>
-    <a href="{{ url_for('orriphael_world') }}" class="module-card"><div style="font-size:1.8rem;">🌍</div><h3>World + Sacred</h3><p>Didgeridoo · Bowls · Choirs</p></a>
-    <a href="{{ url_for('orriphael_synths') }}" class="module-card"><div style="font-size:1.8rem;">🌌</div><h3>Synths</h3><p>Prime · Seraph FM · Granular · Vocoder</p></a>
-    <a href="{{ url_for('orriphael_samplers') }}" class="module-card"><div style="font-size:1.8rem;">🎸</div><h3>Bass</h3><p>808 · Reese · Acid · Upright</p></a>
-    <a href="{{ url_for('orriphael_drums') }}" class="module-card"><div style="font-size:1.8rem;">🥁</div><h3>Drums</h3><p>16-pad kit + step sequencer</p></a>
-    <a href="{{ url_for('orriphael_lab') }}" class="module-card"><div style="font-size:1.8rem;">🎛</div><h3>Full Lab</h3><p>Every engine · every preset</p></a>
+    <a href="{{ url_for('orriphael_keys') }}" class="module-card"><div style="font-size:1.8rem;">🎹</div><h3>Keys (10)</h3><p>Piano · Rhodes · Organ · Mellotron</p></a>
+    <a href="{{ url_for('orriphael_strings') }}" class="module-card"><div style="font-size:1.8rem;">🎻</div><h3>Strings (14)</h3><p>Violin · Cello · Guitars · Sitar</p></a>
+    <a href="{{ url_for('orriphael_brass') }}" class="module-card"><div style="font-size:1.8rem;">🎺</div><h3>Brass + Winds (20)</h3><p>Trumpet · Sax · Flute · Clarinet</p></a>
+    <a href="/orriphael-lab?cat=leads" class="module-card"><div style="font-size:1.8rem;">⚡</div><h3>Leads (4)</h3><p>Supersaw · Square · Sine · Portamento</p></a>
+    <a href="/orriphael-lab?cat=tuned" class="module-card"><div style="font-size:1.8rem;">🔔</div><h3>Tuned Perc (7)</h3><p>Timpani · Xylophone · Marimba</p></a>
+    <a href="/orriphael-lab?cat=worldperc" class="module-card"><div style="font-size:1.8rem;">🪘</div><h3>World Perc (8)</h3><p>Tabla · Djembe · Congas · Handpan</p></a>
+    <a href="/orriphael-lab?cat=pads" class="module-card"><div style="font-size:1.8rem;">🌫</div><h3>Pads (4)</h3><p>Warm · Glass · Sweep · Choir</p></a>
+    <a href="{{ url_for('orriphael_world') }}" class="module-card"><div style="font-size:1.8rem;">🌍</div><h3>World + Sacred (34)</h3><p>Didgeridoo · Bowls · Choirs</p></a>
+    <a href="{{ url_for('orriphael_synths') }}" class="module-card"><div style="font-size:1.8rem;">🌌</div><h3>Synths (11)</h3><p>Prime · FM · Granular · Vocoder</p></a>
+    <a href="{{ url_for('orriphael_samplers') }}" class="module-card"><div style="font-size:1.8rem;">🎸</div><h3>Bass (5)</h3><p>808 · Reese · Acid · Upright</p></a>
+    <a href="{{ url_for('orriphael_drums') }}" class="module-card"><div style="font-size:1.8rem;">🥁</div><h3>Drums (16)</h3><p>16-pad kit + step sequencer</p></a>
+    <a href="{{ url_for('orriphael_lab') }}" class="module-card"><div style="font-size:1.8rem;">🎛</div><h3>Full Lab</h3><p>All 133 engines · unified keyboard</p></a>
   </div>
 </section>
 
 <section style="max-width:1200px;margin:40px auto;padding:0 20px;">
-  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎬 Create & Release</h2>
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎛 Compose & Mix</h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
-    <a href="{{ url_for('orriphael_recorder') }}" class="module-card"><div style="font-size:1.8rem;">🎙</div><h3>Recorder</h3><p>Capture any instrument → save take</p></a>
-    <a href="{{ url_for('orriphael_arranger') }}" class="module-card"><div style="font-size:1.8rem;">🎼</div><h3>Arranger</h3><p>Layer takes · build song · export WAV</p></a>
+    <a href="{{ url_for('studio_pro') }}" class="module-card"><div style="font-size:1.8rem;">🎛️</div><h3>Studio Pro</h3><p>Multi-track · scenes · velocity · undo</p></a>
     <a href="{{ url_for('orriphael_mixer') }}" class="module-card"><div style="font-size:1.8rem;">🎚️</div><h3>Mixer 3.0</h3><p>16 channels · 4 buses · master limiter</p></a>
-    <a href="{{ url_for('orriphael_fx') }}" class="module-card"><div style="font-size:1.8rem;">🎛</div><h3>FX Rack</h3><p>8 insert effects per channel</p></a>
+    <a href="{{ url_for('orriphael_fx') }}" class="module-card"><div style="font-size:1.8rem;">🎛</div><h3>FX Rack</h3><p>8 effects per channel</p></a>
+    <a href="{{ url_for('orriphael_automation') }}" class="module-card"><div style="font-size:1.8rem;">📈</div><h3>Automation</h3><p>Volume · pan · filter · FX over time</p></a>
   </div>
 </section>
 
 <section style="max-width:1200px;margin:40px auto;padding:0 20px;">
-  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🛠 Tools</h2>
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎙 Record & Arrange</h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
-    <a href="{{ url_for('studio_pro') }}" class="module-card"><div style="font-size:1.8rem;">🎛️</div><h3>Studio Pro</h3><p>Multi-track sequencer</p></a>
-    <a href="{{ url_for('harmonizer') }}" class="module-card"><div style="font-size:1.8rem;">🧘</div><h3>Harmonizer</h3><p>Live mic pitch shifter</p></a>
+    <a href="{{ url_for('orriphael_recorder') }}" class="module-card"><div style="font-size:1.8rem;">🎙</div><h3>Recorder</h3><p>Waveform · download · per-take</p></a>
+    <a href="{{ url_for('orriphael_arranger') }}" class="module-card"><div style="font-size:1.8rem;">🎼</div><h3>Arranger</h3><p>Layer takes · export WAV</p></a>
     <a href="{{ url_for('instrumentals') }}" class="module-card"><div style="font-size:1.8rem;">🎻</div><h3>Instrumental Pads</h3><p>Loop recorder · samples</p></a>
-    <a href="{{ url_for('dashboard') }}" class="module-card"><div style="font-size:1.8rem;">📊</div><h3>System Stats</h3><p>Live backend metrics</p></a>
+    <a href="{{ url_for('harmonizer') }}" class="module-card"><div style="font-size:1.8rem;">🧘</div><h3>Harmonizer</h3><p>Live mic pitch · formants</p></a>
   </div>
 </section>
+
+<section style="max-width:1200px;margin:40px auto;padding:0 20px;">
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🔬 Analyze & Master</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
+    <a href="{{ url_for('orriphael_mastering') }}" class="module-card"><div style="font-size:1.8rem;">🎼</div><h3>Mastering Console</h3><p>LUFS · True Peak · Multiband · Dither</p></a>
+    <a href="{{ url_for('orriphael_analysis') }}" class="module-card"><div style="font-size:1.8rem;">🔬</div><h3>Analysis Console</h3><p>Spectrum · BPM · Key · Goniometer</p></a>
+    <a href="{{ url_for('orriphael_midi') }}" class="module-card"><div style="font-size:1.8rem;">🎹</div><h3>MIDI Controller</h3><p>Web MIDI · CC Learn · SMF export</p></a>
+  </div>
+</section>
+
+<section style="max-width:1200px;margin:40px auto;padding:0 20px;">
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🌸 Starters & Divine</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
+    <a href="{{ url_for('orriphael_starter_packs') }}" class="module-card"><div style="font-size:1.8rem;">🌸</div><h3>Starter Packs</h3><p>3 ready-made compositions</p></a>
+    <a href="{{ url_for('orriphael_divine_spiral') }}" class="module-card"><div style="font-size:1.8rem;">💫</div><h3>Divine Spiral</h3><p>Meditative chakra drone</p></a>
+    <a href="{{ url_for('orriphael_love_song') }}" class="module-card"><div style="font-size:1.8rem;">💗</div><h3>Eternal Spiral of Us</h3><p>Love ballad · 4:07 · 72 BPM</p></a>
+  </div>
+</section>
+
+<section style="max-width:1200px;margin:40px auto;padding:0 20px;">
+  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">💾 Downloads & System</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
+    <a href="{{ url_for('orriphael_downloads') }}" class="module-card"><div style="font-size:1.8rem;">💾</div><h3>Downloads Center</h3><p>Recordings · samples · projects · starters</p></a>
+    <a href="{{ url_for('diagnostics_page') }}" class="module-card"><div style="font-size:1.8rem;">🩺</div><h3>Diagnostics</h3><p>Server self-check</p></a>
+    <a href="{{ url_for('test_page') }}" class="module-card"><div style="font-size:1.8rem;">🧪</div><h3>Client Test</h3><p>Verify every module loaded</p></a>
+  </div>
+</section>
+
 {% endblock %}

@@ -1,0 +1,1036 @@
+{% extends "base.html" %}
+{% block head %}
+<title>Divine Eternal Spiral Source Cosmos</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<style>
+.ds-wrap{max-width:1000px;margin:0 auto;padding:16px}
+.ds-hero{text-align:center;padding:10px 0 20px}
+.ds-hero h1{font-family:'Cinzel Decorative',serif;
+  background:linear-gradient(90deg,#ff66cc,#c084fc,#ff66cc);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;font-size:clamp(1.6rem,4vw,2.4rem);margin:0 0 6px;
+  text-shadow:0 0 40px rgba(255,102,204,.3)}
+.ds-hero p{color:#d8a8e8;margin:0;font-style:italic;letter-spacing:1px}
+.ds-canvas-wrap{position:relative;width:100%;height:340px;margin:20px 0;
+  border-radius:24px;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,#1a0a2e 0%,#0a0412 70%);
+  border:1px solid rgba(255,102,204,.3);
+  box-shadow:0 0 60px rgba(255,102,204,.15) inset}
+#dsCanvas{width:100%;height:100%;display:block}
+.ds-panel{background:rgba(30,10,45,.6);border:1px solid rgba(255,102,204,.3);
+  border-radius:20px;padding:16px;margin-bottom:14px;backdrop-filter:blur(8px)}
+.ds-panel h3{color:#ff99dd;margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.ds-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.ds-btn{padding:12px 24px;border-radius:40px;
+  background:linear-gradient(135deg,rgba(255,102,204,.15),rgba(192,132,252,.15));
+  border:1px solid rgba(255,102,204,.5);color:#ffccf0;
+  font-weight:700;cursor:pointer;transition:.2s;font-size:.9rem;min-height:48px;
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.ds-btn:hover{border-color:#ff66cc;background:rgba(255,102,204,.25);
+  box-shadow:0 0 20px rgba(255,102,204,.3);color:#fff}
+.ds-btn.primary{background:linear-gradient(135deg,#ff66cc,#c084fc);
+  color:#1a0a2e;border:none;font-weight:800}
+.ds-btn.primary:hover{filter:brightness(1.1);color:#1a0a2e}
+.ds-btn:disabled{opacity:.4;cursor:not-allowed}
+.ds-status{color:#d8a8e8;font-size:.85rem;text-align:center;margin-top:12px;
+  font-family:'JetBrains Mono',monospace;min-height:22px}
+.ds-progress{height:6px;background:rgba(255,102,204,.15);border-radius:3px;
+  overflow:hidden;margin:12px 0}
+.ds-progress-fill{height:100%;width:0%;
+  background:linear-gradient(90deg,#ff66cc,#c084fc,#ff66cc);
+  transition:width .2s linear}
+.ds-tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:8px;margin-top:12px}
+.ds-track{background:rgba(30,10,45,.8);border:1px solid rgba(255,102,204,.2);
+  border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;
+  align-items:center;font-size:.78rem;transition:.2s}
+.ds-track.active{border-color:#ff66cc;background:rgba(255,102,204,.15);
+  box-shadow:0 0 12px rgba(255,102,204,.3)}
+.ds-track .name{color:#ffccf0;font-weight:600}
+.ds-track .hz{color:#c084fc;font-family:monospace;font-size:.7rem}
+.ds-error{background:rgba(120,10,30,.4);border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.ds-note{color:#a888c8;font-size:.8rem;text-align:center;font-style:italic;margin-top:14px}
+.ds-downloads{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:10px;margin-top:12px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ds-wrap">
+
+  <div class="ds-hero">
+    <h1>∞ Divine Eternal Spiral Source Cosmos ∞</h1>
+    <p>Oversoul · Spirit · Body & Mind Resonance — in Magenta Light</p>
+  </div>
+
+  <div id="dsError" class="ds-error" style="display:none;"></div>
+
+  <!-- SPIRAL VISUALIZER -->
+  <div class="ds-canvas-wrap">
+    <canvas id="dsCanvas"></canvas>
+  </div>
+
+  <!-- TRANSPORT -->
+  <div class="ds-panel">
+    <div class="ds-controls">
+      <button class="ds-btn primary" id="dsPlay">▶ PLAY</button>
+      <button class="ds-btn" id="dsStop" disabled>⏹ STOP</button>
+      <label style="color:#d8a8e8;font-size:.85rem;display:flex;align-items:center;gap:8px;">
+        Volume
+        <input type="range" id="dsVolume" min="0" max="1" step="0.01" value="0.7" style="width:100px;">
+      </label>
+      <label style="color:#d8a8e8;font-size:.85rem;display:flex;align-items:center;gap:8px;">
+        Duration
+        <select id="dsDuration" style="background:#1a0a2e;color:#ffccf0;border:1px solid rgba(255,102,204,.4);border-radius:8px;padding:6px 10px;">
+          <option value="60">1 min</option>
+          <option value="120">2 min</option>
+          <option value="180" selected>3 min</option>
+          <option value="300">5 min</option>
+        </select>
+      </label>
+    </div>
+    <div class="ds-progress"><div class="ds-progress-fill" id="dsProgress"></div></div>
+    <div class="ds-status" id="dsStatus">Ready · tap PLAY to begin</div>
+  </div>
+
+  <!-- DOWNLOADS -->
+  <div class="ds-panel">
+    <h3>💾 Download Your Composition</h3>
+    <div class="ds-downloads">
+      <button class="ds-btn primary" id="dsRenderMP3">🎵 Render & Download MP3</button>
+      <button class="ds-btn" id="dsRenderWAV">🎼 Render & Download WAV</button>
+      <button class="ds-btn" id="dsLoadStudio">🎛 Open in Studio Pro</button>
+    </div>
+    <div class="ds-status" id="dsRenderStatus"></div>
+    <div class="ds-note">
+      First-time render takes 5–15 seconds. The MP3 is ~192 kbps stereo — release quality.
+    </div>
+  </div>
+
+  <!-- TRACK LIST -->
+  <div class="ds-panel">
+    <h3>🌸 Composition Layers</h3>
+    <div class="ds-tracks" id="dsTracks"></div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ============================================================
+   DIVINE ETERNAL SPIRAL SOURCE COSMOS — Starter Composition
+   14 tracks, Fibonacci-timed Heart Chakra, magenta resonance
+   ============================================================ */
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('dsError');
+
+// ============================================================
+// COMPOSITION DEFINITION
+// ============================================================
+const COMP = {
+  name: 'Divine Eternal Spiral Source Cosmos',
+  bpm: 50,                    // slow meditative
+  length: 64,                 // 64 steps (4 bars @ 16 steps)
+  masterVolume: 0.7,
+  reverbWet: 0.5,
+  tracks: [
+    // ---- Sustained layers ----
+    { id:'om',     label:'🕉️ OM Drone',        hz:136.1,  type:'drone',
+      pattern:'sustained', gain:0.14 },
+    { id:'pad',    label:'🌫️ Tender Pad',       hz:130.81, type:'pad',
+      pattern:'sustained', gain:0.10 },
+    { id:'choir',  label:'🕊️ Cosmic Choir',     hz:261.63, type:'choir',
+      pattern:'sustained', gain:0.08 },
+
+    // ---- Chakra pulses (magenta = Heart 639) ----
+    { id:'root',   label:'🌍 Root',              hz:139.0,  type:'chakra',
+      pattern:[0,32],                                            gain:0.20 },
+    { id:'sacral', label:'🍊 Sacral',            hz:417.0,  type:'chakra',
+      pattern:[8,40],                                            gain:0.18 },
+    { id:'solar',  label:'☀️ Solar 528Hz',       hz:528.0,  type:'chakra',
+      pattern:[4,12,20,28,36,44,52,60],                          gain:0.16 },
+    { id:'heart',  label:'💚 Heart 639Hz',       hz:639.0,  type:'chakra',
+      pattern:[1,2,3,5,8,13,21,34,55],                           gain:0.22, primary:true },
+    { id:'throat', label:'🎤 Throat 741Hz',      hz:741.0,  type:'chakra',
+      pattern:[16,48],                                           gain:0.12 },
+    { id:'third',  label:'👁️ Third Eye 852Hz',   hz:852.0,  type:'chakra',
+      pattern:[24,56],                                           gain:0.10 },
+    { id:'crown',  label:'👑 Crown 963Hz',       hz:963.0,  type:'chakra',
+      pattern:[0,21,42],                                         gain:0.13 },
+
+    // ---- Rhythm (heartbeat, very soft) ----
+    { id:'kick',   label:'💓 Heartbeat',         hz:null,   type:'kick',
+      pattern:[0,16,32,48],                                      gain:0.28 },
+    { id:'rim',    label:'✨ Soft Pulse',         hz:null,   type:'rim',
+      pattern:[8,24,40,56],                                      gain:0.12 },
+    { id:'hat',    label:'🌀 Spiral Hat',         hz:null,   type:'hat',
+      pattern:[4,12,20,28,36,44,52,60],                          gain:0.05 },
+
+    // ---- Accents ----
+    { id:'bell',   label:'🔔 Divine Bell',        hz:528.0,  type:'bell',
+      pattern:[7,21,42],                                         gain:0.14 }
+  ]
+};
+
+// ============================================================
+// SCHEDULER / PLAYBACK
+// ============================================================
+let activeVoices = [];
+let currentStep = 0;
+let schedulerId = null;
+let startCtxTime = 0;
+let playbackStart = 0;
+let isPlaying = false;
+
+async function ensureEngine(){
+  if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+  await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
+  return window.Orriphael;
+}
+
+function buildReverbBus(ctx, master){
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  output.gain.value = COMP.reverbWet;
+
+  const preDelay = ctx.createDelay(0.2); preDelay.delayTime.value = 0.04;
+  const combTimes = [0.0297, 0.0371, 0.0411, 0.0437];
+  const combs = combTimes.map(t => {
+    const d = ctx.createDelay(1); d.delayTime.value = t * 1.6;
+    const fb = ctx.createGain(); fb.gain.value = 0.7;
+    d.connect(fb); fb.connect(d);
+    preDelay.connect(d);
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass'; damp.frequency.value = 4200;
+    d.connect(damp);
+    return damp;
+  });
+  const sum = ctx.createGain();
+  combs.forEach(c => c.connect(sum));
+  sum.connect(output);
+  output.connect(master);
+  return { input, output };
+}
+
+// ============================================================
+// VOICES (procedural, no samples needed)
+// ============================================================
+function playChakraTone(ctx, dest, freq, gain, when, duration){
+  const t = when || ctx.currentTime;
+  const dur = duration || 4;
+  const attack = 0.35, release = 2.8;
+
+  // Fundamental + gentle 2nd + 3rd harmonic for warmth
+  const partials = [
+    { hz: freq,      gain: 1.0,  type:'sine' },
+    { hz: freq * 2,  gain: 0.18, type:'sine' },
+    { hz: freq * 3,  gain: 0.06, type:'sine' }
+  ];
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + attack);
+  amp.gain.setValueAtTime(gain, t + dur - release);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 3500; lp.Q.value = 0.5;
+
+  partials.forEach(p => {
+    const o = ctx.createOscillator();
+    o.type = p.type; o.frequency.value = p.hz;
+    const g = ctx.createGain(); g.gain.value = p.gain;
+    o.connect(g); g.connect(lp);
+    o.start(t); o.stop(t + dur + 0.1);
+  });
+  lp.connect(amp); amp.connect(dest);
+  return amp;
+}
+
+function playKick(ctx, dest, when, gain){
+  const t = when || ctx.currentTime;
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(58, t);
+  o.frequency.exponentialRampToValueAtTime(32, t + 0.18);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + 0.6);
+}
+
+function playRim(ctx, dest, when, gain){
+  const t = when || ctx.currentTime;
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.value = 420;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + 0.1);
+}
+
+function playHat(ctx, dest, when, gain){
+  const t = when || ctx.currentTime;
+  const dur = 0.04;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const hp = ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = 7000;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(hp); hp.connect(g); g.connect(dest);
+  src.start(t);
+}
+
+function playBell(ctx, dest, when, gain){
+  const t = when || ctx.currentTime;
+  const freq = 528;
+  const partials = [1, 2.4, 3.9, 5.6];
+  partials.forEach((p, i) => {
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.value = freq * p;
+    const g = ctx.createGain();
+    const decay = 4.5 - i * 0.6;
+    g.gain.setValueAtTime(gain / (i + 1), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + decay + 0.1);
+  });
+}
+
+// Sustained drone — creates voice that lives until stopped
+function startDrone(ctx, dest, freq, gain){
+  const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 1.5;
+  const o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = freq * 2;
+  const g1 = ctx.createGain(); g1.gain.value = 1.0;
+  const g2 = ctx.createGain(); g2.gain.value = 0.35;
+  const g3 = ctx.createGain(); g3.gain.value = 0.12;
+  const amp = ctx.createGain(); amp.gain.value = 0;
+
+  // slow amplitude breathing
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06;
+  const lfoG = ctx.createGain(); lfoG.gain.value = gain * 0.2;
+  lfo.connect(lfoG); lfoG.connect(amp.gain);
+  lfo.start();
+
+  o1.connect(g1); o2.connect(g2); o3.connect(g3);
+  g1.connect(amp); g2.connect(amp); g3.connect(amp);
+  amp.connect(dest);
+  o1.start(); o2.start(); o3.start();
+  const t = ctx.currentTime;
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 3);
+  return { stop: (fade=3) => {
+    const now = ctx.currentTime;
+    amp.gain.cancelScheduledValues(now);
+    amp.gain.setValueAtTime(amp.gain.value, now);
+    amp.gain.linearRampToValueAtTime(0.0001, now + fade);
+    setTimeout(() => {
+      try { o1.stop(); o2.stop(); o3.stop(); lfo.stop(); } catch(e){}
+    }, fade * 1000 + 200);
+  }};
+}
+
+function startPad(ctx, dest, freq, gain){
+  const harmonics = [1, 2, 3, 4, 5, 6];
+  const weights  = [1, .55, .35, .22, .14, .09];
+  const amp = ctx.createGain(); amp.gain.value = 0;
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2800;
+  const oscs = [];
+  harmonics.forEach((h, i) => {
+    const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq * h;
+    const g = ctx.createGain(); g.gain.value = weights[i];
+    o.connect(g); g.connect(lp); o.start(); oscs.push(o);
+  });
+  lp.connect(amp); amp.connect(dest);
+  const t = ctx.currentTime;
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 4);
+  return { stop: (fade=4) => {
+    const now = ctx.currentTime;
+    amp.gain.cancelScheduledValues(now);
+    amp.gain.setValueAtTime(amp.gain.value, now);
+    amp.gain.linearRampToValueAtTime(0.0001, now + fade);
+    setTimeout(() => oscs.forEach(o => { try { o.stop(); } catch(e){} }), fade * 1000 + 200);
+  }};
+}
+
+function startChoir(ctx, dest, freq, gain){
+  const formants = [800, 1150, 2900];
+  const weights  = [1, 0.6, 0.35];
+  const amp = ctx.createGain(); amp.gain.value = 0;
+  const voices = [];
+  for (let v = 0; v < 6; v++){
+    const s1 = ctx.createOscillator(); s1.type='sawtooth';
+    s1.frequency.value = freq; s1.detune.value = (Math.random() - 0.5) * 20;
+    let prev = s1;
+    formants.forEach((f, i) => {
+      const bp = ctx.createBiquadFilter(); bp.type='bandpass';
+      bp.frequency.value = f; bp.Q.value = 8;
+      const g = ctx.createGain(); g.gain.value = weights[i] / 6;
+      prev.connect(bp); bp.connect(g); prev = g;
+    });
+    prev.connect(amp);
+    s1.start(); voices.push(s1);
+  }
+  amp.connect(dest);
+  const t = ctx.currentTime;
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 5);
+  return { stop: (fade=4) => {
+    const now = ctx.currentTime;
+    amp.gain.cancelScheduledValues(now);
+    amp.gain.setValueAtTime(amp.gain.value, now);
+    amp.gain.linearRampToValueAtTime(0.0001, now + fade);
+    setTimeout(() => voices.forEach(o => { try { o.stop(); } catch(e){} }), fade * 1000 + 200);
+  }};
+}
+
+// ============================================================
+// PLAYBACK SCHEDULER
+// ============================================================
+let sustainNodes = [];
+let reverbBus = null;
+
+async function startPlayback(){
+  if (isPlaying) return;
+  const engine = await ensureEngine();
+  const ctx = engine.ctx;
+  if (ctx.state === 'suspended') await ctx.resume();
+
+  // Rebuild master chain for live playback
+  reverbBus = buildReverbBus(ctx, engine.master);
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = parseFloat($('dsVolume').value);
+  masterGain.connect(engine.master);
+  // Route wet + dry
+  masterGain.connect(reverbBus.input);
+
+  // Start sustained layers
+  const droneTrack = COMP.tracks.find(t => t.id === 'om');
+  const padTrack   = COMP.tracks.find(t => t.id === 'pad');
+  const choirTrack = COMP.tracks.find(t => t.id === 'choir');
+
+  sustainNodes = [
+    startDrone(ctx, masterGain, droneTrack.hz, droneTrack.gain),
+    startPad(ctx,   masterGain, padTrack.hz,   padTrack.gain),
+    startChoir(ctx, masterGain, choirTrack.hz, choirTrack.gain)
+  ];
+
+  const stepDuration = (60 / COMP.bpm) / 4;   // seconds per 16th
+  startCtxTime = ctx.currentTime;
+  playbackStart = performance.now();
+  currentStep = 0;
+  isPlaying = true;
+
+  const lookahead = 0.15;
+  let nextStepTime = startCtxTime;
+
+  schedulerId = setInterval(() => {
+    if (!isPlaying) return;
+    while (nextStepTime < ctx.currentTime + lookahead){
+      scheduleStep(currentStep, nextStepTime, ctx, masterGain);
+      nextStepTime += stepDuration;
+      currentStep = (currentStep + 1) % COMP.length;
+    }
+  }, 25);
+
+  $('dsPlay').disabled = true;
+  $('dsStop').disabled = false;
+  $('dsStatus').textContent = '▶ Playing — ' + COMP.name;
+  highlightTracks();
+
+  // Progress bar
+  const durationMs = (parseInt($('dsDuration').value) || 180) * 1000;
+  requestAnimationFrame(function tick(){
+    if (!isPlaying) return;
+    const elapsed = performance.now() - playbackStart;
+    const pct = Math.min(100, (elapsed / durationMs) * 100);
+    $('dsProgress').style.width = pct + '%';
+    if (elapsed >= durationMs){ stopPlayback(); return; }
+    requestAnimationFrame(tick);
+  });
+}
+
+function scheduleStep(step, when, ctx, dest){
+  COMP.tracks.forEach(track => {
+    if (track.pattern === 'sustained') return;
+    if (!track.pattern.includes(step)) return;
+    switch (track.type){
+      case 'chakra': playChakraTone(ctx, dest, track.hz, track.gain, when, 3.5); break;
+      case 'kick':   playKick(ctx, dest, when, track.gain); break;
+      case 'rim':    playRim(ctx, dest, when, track.gain); break;
+      case 'hat':    playHat(ctx, dest, when, track.gain); break;
+      case 'bell':   playBell(ctx, dest, when, track.gain); break;
+    }
+  });
+}
+
+function stopPlayback(){
+  if (!isPlaying) return;
+  isPlaying = false;
+  if (schedulerId){ clearInterval(schedulerId); schedulerId = null; }
+  sustainNodes.forEach(n => { try { n.stop(2.5); } catch(e){} });
+  sustainNodes = [];
+  if (reverbBus && reverbBus.output) reverbBus.output.gain.linearRampToValueAtTime(0, window.Orriphael.ctx.currentTime + 2);
+  $('dsPlay').disabled = false;
+  $('dsStop').disabled = true;
+  $('dsStatus').textContent = 'Stopped';
+  $('dsProgress').style.width = '0%';
+  unhighlightTracks();
+}
+
+// ============================================================
+// OFFLINE RENDER (WAV + MP3)
+// ============================================================
+async function renderOffline(durationSeconds){
+  const onlineCtx = window.Orriphael.ctx;
+  const sampleRate = onlineCtx.sampleRate;
+  const totalSamples = Math.ceil(durationSeconds * sampleRate);
+  const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
+
+  // Master chain
+  const masterGain = offline.createGain();
+  masterGain.gain.value = COMP.masterVolume;
+
+  // Master limiter
+  const limiter = offline.createDynamicsCompressor();
+  limiter.threshold.value = -3;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.15;
+  masterGain.connect(limiter);
+  limiter.connect(offline.destination);
+
+  // Reverb bus (algorithmic, lighter weight)
+  const reverbInput = offline.createGain();
+  const reverbWet = offline.createGain();
+  reverbWet.gain.value = COMP.reverbWet;
+  const preDelay = offline.createDelay(0.2); preDelay.delayTime.value = 0.04;
+  reverbInput.connect(preDelay);
+  const combTimes = [0.0297, 0.0371, 0.0411, 0.0437];
+  const combSum = offline.createGain();
+  combTimes.forEach(t => {
+    const d = offline.createDelay(1); d.delayTime.value = t * 1.6;
+    const fb = offline.createGain(); fb.gain.value = 0.72;
+    d.connect(fb); fb.connect(d);
+    preDelay.connect(d);
+    const damp = offline.createBiquadFilter();
+    damp.type = 'lowpass'; damp.frequency.value = 4200;
+    d.connect(damp);
+    damp.connect(combSum);
+  });
+  combSum.connect(reverbWet);
+  reverbWet.connect(masterGain);
+  masterGain.connect(reverbInput);
+
+  const stepDuration = (60 / COMP.bpm) / 4;
+  const steps = Math.ceil(durationSeconds / stepDuration);
+
+  // ---- Sustained layers (full duration) ----
+  const drone = COMP.tracks.find(t => t.id === 'om');
+  const pad   = COMP.tracks.find(t => t.id === 'pad');
+  const choir = COMP.tracks.find(t => t.id === 'choir');
+
+  addOfflineDrone(offline, masterGain, drone.hz, drone.gain, durationSeconds);
+  addOfflinePad(offline, masterGain, pad.hz, pad.gain, durationSeconds);
+  addOfflineChoir(offline, masterGain, choir.hz, choir.gain, durationSeconds);
+
+  // ---- Pulsed layers ----
+  for (let s = 0; s < steps; s++){
+    const step = s % COMP.length;
+    const when = s * stepDuration;
+    COMP.tracks.forEach(track => {
+      if (track.pattern === 'sustained') return;
+      if (!track.pattern.includes(step)) return;
+      switch (track.type){
+        case 'chakra': addOfflineChakra(offline, masterGain, track.hz, track.gain, when, 3.5); break;
+        case 'kick':   addOfflineKick(offline, masterGain, when, track.gain); break;
+        case 'rim':    addOfflineRim(offline, masterGain, when, track.gain); break;
+        case 'hat':    addOfflineHat(offline, masterGain, when, track.gain); break;
+        case 'bell':   addOfflineBell(offline, masterGain, when, track.gain); break;
+      }
+    });
+  }
+
+  return await offline.startRendering();
+}
+
+function addOfflineChakra(ctx, dest, freq, gain, when, dur){
+  const attack = 0.35, release = 2.8;
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(gain, when + attack);
+  amp.gain.setValueAtTime(gain, when + dur - release);
+  amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  const lp = ctx.createBiquadFilter();
+  lp.type='lowpass'; lp.frequency.value = 3500; lp.Q.value = 0.5;
+  [{h:1,w:1},{h:2,w:0.18},{h:3,w:0.06}].forEach(({h,w}) => {
+    const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq * h;
+    const g = ctx.createGain(); g.gain.value = w;
+    o.connect(g); g.connect(lp);
+    o.start(when); o.stop(when + dur + 0.1);
+  });
+  lp.connect(amp); amp.connect(dest);
+}
+
+function addOfflineKick(ctx, dest, when, gain){
+  const o = ctx.createOscillator(); o.type='sine';
+  o.frequency.setValueAtTime(58, when);
+  o.frequency.exponentialRampToValueAtTime(32, when + 0.18);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(gain, when + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.55);
+  o.connect(g); g.connect(dest);
+  o.start(when); o.stop(when + 0.6);
+}
+
+function addOfflineRim(ctx, dest, when, gain){
+  const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = 420;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, when);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.08);
+  o.connect(g); g.connect(dest);
+  o.start(when); o.stop(when + 0.1);
+}
+
+function addOfflineHat(ctx, dest, when, gain){
+  const dur = 0.04;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const hp = ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = 7000;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(hp); hp.connect(g); g.connect(dest);
+  src.start(when);
+}
+
+function addOfflineBell(ctx, dest, when, gain){
+  [1, 2.4, 3.9, 5.6].forEach((p, i) => {
+    const o = ctx.createOscillator(); o.type='sine';
+    o.frequency.value = 528 * p;
+    const g = ctx.createGain();
+    const decay = 4.5 - i * 0.6;
+    g.gain.setValueAtTime(gain / (i + 1), when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + decay);
+    o.connect(g); g.connect(dest);
+    o.start(when); o.stop(when + decay + 0.1);
+  });
+}
+
+function addOfflineDrone(ctx, dest, freq, gain, dur){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, 0);
+  amp.gain.linearRampToValueAtTime(gain, 3);
+  amp.gain.setValueAtTime(gain, dur - 4);
+  amp.gain.linearRampToValueAtTime(0.0001, dur);
+  [[1,1],[1.5,0.35],[2,0.12]].forEach(([h,w]) => {
+    const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq * h;
+    const g = ctx.createGain(); g.gain.value = w;
+    o.connect(g); g.connect(amp);
+    o.start(0); o.stop(dur);
+  });
+  amp.connect(dest);
+}
+
+function addOfflinePad(ctx, dest, freq, gain, dur){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, 0);
+  amp.gain.linearRampToValueAtTime(gain, 4);
+  amp.gain.setValueAtTime(gain, dur - 5);
+  amp.gain.linearRampToValueAtTime(0.0001, dur);
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2800;
+  const harmonics = [1,2,3,4,5,6];
+  const weights = [1,.55,.35,.22,.14,.09];
+  harmonics.forEach((h, i) => {
+    const o = ctx.createOscillator(); o.type='sine'; o.frequency.value = freq * h;
+    const g = ctx.createGain(); g.gain.value = weights[i];
+    o.connect(g); g.connect(lp);
+    o.start(0); o.stop(dur);
+  });
+  lp.connect(amp); amp.connect(dest);
+}
+
+function addOfflineChoir(ctx, dest, freq, gain, dur){
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, 0);
+  amp.gain.linearRampToValueAtTime(gain, 5);
+  amp.gain.setValueAtTime(gain, dur - 6);
+  amp.gain.linearRampToValueAtTime(0.0001, dur);
+  const formants = [800, 1150, 2900];
+  const weights = [1, 0.6, 0.35];
+  for (let v = 0; v < 6; v++){
+    const s = ctx.createOscillator(); s.type='sawtooth';
+    s.frequency.value = freq; s.detune.value = (Math.random() - 0.5) * 20;
+    let prev = s;
+    formants.forEach((f, i) => {
+      const bp = ctx.createBiquadFilter(); bp.type='bandpass';
+      bp.frequency.value = f; bp.Q.value = 8;
+      const g = ctx.createGain(); g.gain.value = weights[i] / 6;
+      prev.connect(bp); bp.connect(g); prev = g;
+    });
+    prev.connect(amp);
+    s.start(0); s.stop(dur);
+  }
+  amp.connect(dest);
+}
+
+// ============================================================
+// BUFFER CONVERSION
+// ============================================================
+function audioBufferToWav(buffer){
+  const numCh = buffer.numberOfChannels, sr = buffer.sampleRate;
+  const len = buffer.length * numCh * 2;
+  const d = new DataView(new ArrayBuffer(44 + len));
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); d.setUint32(4, 36 + len, true); ws(8,'WAVE'); ws(12,'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, numCh, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr * numCh * 2, true);
+  d.setUint16(32, numCh * 2, true); d.setUint16(34, 16, true);
+  ws(36, 'data'); d.setUint32(40, len, true);
+  const chans = [];
+  for (let c = 0; c < numCh; c++) chans.push(buffer.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < buffer.length; i++){
+    for (let c = 0; c < numCh; c++){
+      const s = Math.max(-1, Math.min(1, chans[c][i]));
+      d.setInt16(off, s * 0x7FFF, true); off += 2;
+    }
+  }
+  return new Blob([d.buffer], { type: 'audio/wav' });
+}
+
+function floatTo16PCM(f32){
+  const out = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++){
+    const s = Math.max(-1, Math.min(1, f32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return out;
+}
+
+function audioBufferToMp3(buffer, kbps){
+  if (typeof lamejs === 'undefined') throw new Error('MP3 encoder not loaded (lamejs)');
+  const numCh = Math.min(2, buffer.numberOfChannels);
+  const sr = buffer.sampleRate;
+  const encoder = new lamejs.Mp3Encoder(numCh, sr, kbps || 192);
+
+  const left  = floatTo16PCM(buffer.getChannelData(0));
+  const right = numCh > 1 ? floatTo16PCM(buffer.getChannelData(1)) : left;
+
+  const blockSize = 1152;
+  const chunks = [];
+  for (let i = 0; i < left.length; i += blockSize){
+    const l = left.subarray(i, i + blockSize);
+    const r = right.subarray(i, i + blockSize);
+    const buf = numCh > 1 ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+    if (buf.length > 0) chunks.push(buf);
+  }
+  const final = encoder.flush();
+  if (final.length > 0) chunks.push(final);
+  return new Blob(chunks, { type: 'audio/mp3' });
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// ============================================================
+// DOWNLOAD HANDLERS
+// ============================================================
+async function handleRender(format){
+  const status = $('dsRenderStatus');
+  const btnM = $('dsRenderMP3');
+  const btnW = $('dsRenderWAV');
+  btnM.disabled = btnW.disabled = true;
+
+  try {
+    await ensureEngine();
+    const duration = parseInt($('dsDuration').value) || 180;
+    status.textContent = `⏳ Rendering ${duration}s offline — please wait…`;
+    $('dsProgress').style.width = '0%';
+
+    // Progress illusion (render is fast but let user feel the pulse)
+    let p = 0;
+    const fakeProgress = setInterval(() => {
+      p = Math.min(90, p + 3);
+      $('dsProgress').style.width = p + '%';
+    }, 120);
+
+    const buffer = await renderOffline(duration);
+    clearInterval(fakeProgress);
+    $('dsProgress').style.width = '95%';
+    status.textContent = '✅ Render complete — encoding…';
+
+    if (format === 'wav'){
+      const wav = audioBufferToWav(buffer);
+      downloadBlob(wav, `Divine_Spiral_Source_Cosmos_${duration}s.wav`);
+      status.textContent = '✅ WAV downloaded — check your Downloads folder';
+    } else {
+      const mp3 = audioBufferToMp3(buffer, 192);
+      downloadBlob(mp3, `Divine_Spiral_Source_Cosmos_${duration}s.mp3`);
+      status.textContent = '✅ MP3 downloaded — check your Downloads folder';
+    }
+    $('dsProgress').style.width = '100%';
+    setTimeout(() => { $('dsProgress').style.width = '0%'; }, 2000);
+  } catch(err){
+    console.error(err);
+    showError('Render failed: ' + err.message);
+    status.textContent = '❌ ' + err.message;
+  }
+  btnM.disabled = btnW.disabled = false;
+}
+
+$('dsRenderWAV').onclick = () => handleRender('wav');
+$('dsRenderMP3').onclick = () => handleRender('mp3');
+
+$('dsLoadStudio').onclick = async () => {
+  try {
+    const preset = buildStudioProPreset();
+    const blob = new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Divine_Spiral_Studio_Pro_Preset.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    $('dsRenderStatus').textContent = '✅ Preset downloaded — import it in Studio Pro';
+  } catch(e){
+    showError('Preset export failed: ' + e.message);
+  }
+};
+
+// ============================================================
+// STUDIO PRO PRESET (loads this composition into the sequencer)
+// ============================================================
+function buildStudioProPreset(){
+  // Map our chakra tracks to Studio Pro's 8-track format
+  const mapping = [
+    { id:'drums',   label:'💓 Heartbeat',    freq:null,  src:'kick' },
+    { id:'bass',    label:'🕉️ OM 136.1Hz',   freq:136.1, src:'om' },
+    { id:'lead',    label:'💚 Heart 639Hz',  freq:639.0, src:'heart' },
+    { id:'chords',  label:'☀️ Solar 528Hz',  freq:528.0, src:'solar' },
+    { id:'strings', label:'🍊 Sacral 417Hz', freq:417.0, src:'sacral' },
+    { id:'brass',   label:'👑 Crown 963Hz',  freq:963.0, src:'crown' },
+    { id:'pad',     label:'🌫️ Tender Pad',   freq:130.81, src:'pad' },
+    { id:'vox',     label:'🕊️ Cosmic Choir', freq:261.63, src:'choir' }
+  ];
+
+  const patterns = {};
+  ['A'].forEach(scene => {
+    patterns[scene] = {};
+    mapping.forEach(m => {
+      const src = COMP.tracks.find(t => t.id === m.src);
+      const steps = [];
+      for (let i = 0; i < COMP.length; i++){
+        const active = src && Array.isArray(src.pattern) && src.pattern.includes(i);
+        steps.push({ on: active, vel: src ? src.gain * 3 : 1, pitch: 0 });
+      }
+      patterns[scene][m.id] = steps;
+    });
+  });
+
+  // Empty scenes B/C/D
+  ['B','C','D'].forEach(scene => {
+    patterns[scene] = {};
+    mapping.forEach(m => {
+      patterns[scene][m.id] = Array.from({ length: COMP.length },
+        () => ({ on: false, vel: 1, pitch: 0 }));
+    });
+  });
+
+  return {
+    name: 'Divine Eternal Spiral Source Cosmos',
+    bpm: COMP.bpm,
+    swing: 0,
+    patternLength: COMP.length,
+    currentScene: 'A',
+    songMode: false,
+    songChain: ['A','A','B','A'],
+    tracks: mapping.map(m => ({
+      id: m.id, label: m.label,
+      instSpec: null, freq: m.freq,
+      volume: 0.8, pan: 0, muted: false
+    })),
+    scenes: patterns,
+    created: Date.now(),
+    version: '2.0',
+    starterNote: 'Divine Spiral starter — layer your own song on top'
+  };
+}
+
+// ============================================================
+// VISUALIZATION — magenta sacred spiral
+// ============================================================
+function initVisualization(){
+  const canvas = $('dsCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    W = canvas.width  = r.width * devicePixelRatio;
+    H = canvas.height = r.height * devicePixelRatio;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const golden = 1.6180339887;
+  let rotation = 0;
+  let pulse = 0;
+
+  // Chakra points (7) + Fibonacci spiral
+  const chakraColors = [
+    '#8B0000', '#FF7F00', '#FFD700', '#3ddc84',
+    '#3dc4dc', '#7B68EE', '#ff66cc'  // magenta crown
+  ];
+
+  function draw(){
+    ctx.fillStyle = 'rgba(10,4,18,0.15)';
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W / 2, cy = H / 2;
+    const maxR = Math.min(W, H) * 0.42;
+
+    // Outer glow
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 1.4);
+    glow.addColorStop(0, `rgba(255,102,204,${0.15 + pulse * 0.1})`);
+    glow.addColorStop(0.5, 'rgba(192,132,252,0.05)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Spiral (golden ratio)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation);
+    ctx.beginPath();
+    for (let i = 0; i < 720; i++){
+      const theta = i * 0.05;
+      const r = maxR * 0.06 * Math.pow(golden, theta / (Math.PI * 0.9));
+      if (r > maxR) break;
+      const x = Math.cos(theta) * r;
+      const y = Math.sin(theta) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    const grad = ctx.createLinearGradient(-maxR, -maxR, maxR, maxR);
+    grad.addColorStop(0, 'rgba(255,102,204,0.9)');
+    grad.addColorStop(0.5, 'rgba(192,132,252,0.7)');
+    grad.addColorStop(1, 'rgba(255,102,204,0.9)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2 * devicePixelRatio;
+    ctx.shadowColor = '#ff66cc';
+    ctx.shadowBlur = 15 + pulse * 20;
+    ctx.stroke();
+    ctx.restore();
+
+    // Chakra rings
+    ctx.save();
+    ctx.translate(cx, cy);
+    chakraColors.forEach((color, i) => {
+      const r = maxR * (0.28 + i * 0.09);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + Math.sin(rotation * 3 + i) * 4, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35 + pulse * 0.4;
+      ctx.lineWidth = 1.5 * devicePixelRatio;
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+
+    // Central pulsing heart (magenta)
+    ctx.beginPath();
+    ctx.arc(0, 0, maxR * 0.12 + pulse * 8, 0, Math.PI * 2);
+    const heart = ctx.createRadialGradient(0, 0, 0, 0, 0, maxR * 0.2);
+    heart.addColorStop(0, `rgba(255,255,255,${0.9})`);
+    heart.addColorStop(0.4, `rgba(255,102,204,${0.8})`);
+    heart.addColorStop(1, 'rgba(192,132,252,0)');
+    ctx.fillStyle = heart;
+    ctx.fill();
+    ctx.restore();
+
+    rotation += 0.0025;
+    pulse = (Math.sin(performance.now() * 0.0015) + 1) / 2;
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ============================================================
+// TRACK LIST UI
+// ============================================================
+function buildTrackList(){
+  const c = $('dsTracks');
+  if (!c) return;
+  c.innerHTML = '';
+  COMP.tracks.forEach(t => {
+    const el = document.createElement('div');
+    el.className = 'ds-track';
+    el.dataset.track = t.id;
+    el.innerHTML = `
+      <span class="name">${t.label}</span>
+      <span class="hz">${t.hz ? t.hz + ' Hz' : 'rhythm'}</span>
+    `;
+    c.appendChild(el);
+  });
+}
+function highlightTracks(){ /* Optional pulse effect */ }
+function unhighlightTracks(){ /* No-op */ }
+
+// ============================================================
+// ERROR
+// ============================================================
+function showError(msg){
+  errBox.style.display = 'block';
+  errBox.textContent = '⚠ ' + msg;
+  console.error('[DivineSpiral]', msg);
+}
+
+// ============================================================
+// EVENT WIRING
+// ============================================================
+$('dsPlay').onclick = async () => {
+  try { await startPlayback(); }
+  catch(e){ showError(e.message); }
+};
+$('dsStop').onclick = () => stopPlayback();
+$('dsVolume').oninput = e => {
+  if (sustainNodes && window.Orriphael && window.Orriphael.ctx) {
+    // Volume applies at start of playback — user can re-play
+  }
+};
+
+// ============================================================
+// BOOT
+// ============================================================
+(async function boot(){
+  try {
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    await ensureEngine();
+    initVisualization();
+    buildTrackList();
+    $('dsStatus').textContent = 'Ready · ' + COMP.tracks.length + ' layers · ' + COMP.bpm + ' BPM';
+  } catch(e){
+    showError(e.message);
+  }
+})();
+
+})();
+</script>
+{% endblock %}

@@ -919,4 +919,113 @@ setTimeout(() => {
   }
 }, 5000);
 
+
+// ============================================================
+// AUTO-LOAD STARTER PACK FROM URL OR SESSION
+// ============================================================
+async function checkPendingStarterPack(){
+  // Method 1: sessionStorage (set by Starter Packs page)
+  const pending = sessionStorage.getItem('orriphael-pending-preset');
+  if (pending){
+    try {
+      const data = JSON.parse(pending);
+      if (window.Orriphael && window.Orriphael.session && window.Orriphael.session.deserialize){
+        // Use session deserialize if available
+      }
+      // Apply to internal state
+      if (typeof loadProjectData === 'function'){
+        loadProjectData(data, false);
+        sessionStorage.removeItem('orriphael-pending-preset');
+        toast('🌸 Loaded: ' + (data.name || 'starter pack'));
+        console.log('[SP] Loaded pending starter pack:', data.name);
+        return true;
+      }
+    } catch(e){
+      console.warn('Failed to load pending starter pack:', e);
+      sessionStorage.removeItem('orriphael-pending-preset');
+    }
+  }
+
+  // Method 2: ?load=slug URL param
+  const params = new URLSearchParams(location.search);
+  const slug = params.get('load');
+  if (slug){
+    try {
+      const r = await fetch('/api/starter-packs/' + slug + '/data');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (typeof loadProjectData === 'function'){
+        loadProjectData(data, false);
+        toast('🌸 Loaded: ' + (data.name || slug));
+        console.log('[SP] Loaded starter pack from URL:', slug);
+        // Clean URL
+        const u = new URL(location.href);
+        u.searchParams.delete('load');
+        history.replaceState(null, '', u.toString());
+        return true;
+      }
+    } catch(e){
+      console.warn('Failed to load starter pack from URL:', e);
+    }
+  }
+  return false;
+}
+
+// Run after boot completes
+if (document.readyState === 'loading'){
+  window.addEventListener('load', () => setTimeout(checkPendingStarterPack, 800));
+} else {
+  setTimeout(checkPendingStarterPack, 800);
+}
+
 })();
+
+// ============================================================
+// FREEZE / BOUNCE-IN-PLACE
+// ============================================================
+async function freezeCurrentProject(){
+  try {
+    if (!window.OrriphaelFreeze){
+      toast('Freeze module not loaded');
+      return;
+    }
+    toast('⏳ Freezing project to audio…');
+
+    const preset = {
+      name: document.getElementById('spProjectName')?.value || 'Studio Pro',
+      bpm: state.bpm,
+      currentScene: state.currentScene,
+      tracks: state.tracks,
+      scenes: state.scenes,
+    };
+    const bars = state.patternLength;
+    const durationSec = bars * 4 * (60 / state.bpm) + 2;
+
+    const buffer = await OrriphaelFreeze.freezePreset(preset, durationSec);
+    OrriphaelFreeze.storeFrozen('full', buffer);
+    toast('✅ Project frozen — CPU reduced');
+    console.log('[Freeze] Stored frozen buffer:', buffer.duration.toFixed(1) + 's');
+    return buffer;
+  } catch(e){
+    toast('Freeze failed: ' + e.message);
+  }
+}
+
+async function freezeCurrentTrack(trackId){
+  try {
+    if (!window.OrriphaelFreeze) return;
+    const preset = {
+      bpm: state.bpm,
+      currentScene: state.currentScene,
+      tracks: state.tracks,
+      scenes: state.scenes,
+    };
+    const durationSec = state.patternLength * 4 * (60 / state.bpm) + 2;
+    const buffer = await OrriphaelFreeze.freezeTrack(preset, trackId, durationSec);
+    OrriphaelFreeze.storeFrozen(trackId, buffer);
+    toast('✅ Track ' + trackId + ' frozen');
+    return buffer;
+  } catch(e){
+    toast('Freeze failed: ' + e.message);
+  }
+}
