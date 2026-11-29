@@ -51,6 +51,6 @@ EXPOSE ${PORT}
 
 # Shell form so $PORT expands at runtime (Render sets it dynamically).
 # Gunicorn config lives in gunicorn.conf.py.
-CMD gunicorn --bind "0.0.0.0:${PORT}" --workers 1 --threads 4 \
-    --worker-class gthread --timeout 120 --keepalive 5 \
-    --access-logfile - --error-logfile - app:app
+
+# Run gunicorn via config file — no shell parsing, no line-continuation bugs.
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "app:app"]
