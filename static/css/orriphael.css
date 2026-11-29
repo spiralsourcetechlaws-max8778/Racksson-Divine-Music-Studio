@@ -1,40 +1,47 @@
 /* ============================================================
    Orriphael — Component styles (transport, mixer, strips)
-   Version 4.6.0
+   Version 5.0.0 · Cosmic Theme System
    ============================================================ */
 
 .op-transport {
   display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
-  background: linear-gradient(180deg, #14141e, #0a0a12);
-  border: 1px solid #2a2a3a;
+  background: linear-gradient(180deg, var(--panel), var(--bg));
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 10px 16px;
   margin-bottom: 16px;
   box-shadow: 0 6px 24px rgba(0,0,0,0.6);
 }
 .op-btn {
-  background: #1e1e2c;
-  border: 1px solid #2a2a3a;
-  color: #e6e1d5;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  color: var(--text);
   width: 42px; height: 42px;
   border-radius: 12px;
   font-size: 1.1rem;
   cursor: pointer;
   transition: 0.15s;
 }
-.op-btn:hover { border-color: #d4af37; color: #ffd966; }
-.op-btn.active { background: #d4af37; color: #000; }
-.op-play { background: #1e3a1e; }
-.op-stop { background: #3a1e1e; }
+.op-btn:hover { border-color: var(--accent); color: var(--accent); }
+.op-btn.active {
+  background: var(--primary);
+  color: var(--void);
+  border-color: var(--primary);
+  box-shadow: 0 0 12px var(--glow);
+}
+/* Semantic play/stop: keep green/red intent but tint per theme via alpha */
+.op-play { background: rgba(61, 220, 132, 0.14); border-color: rgba(61, 220, 132, 0.4); }
+.op-stop { background: rgba(255, 59, 59, 0.14);  border-color: rgba(255, 59, 59, 0.4); }
+
 .op-readout {
   display: flex; gap: 8px; align-items: center;
-  background: #0a0a12;
-  border: 1px solid #2a2a3a;
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 6px 12px;
 }
 .op-label {
-  font-size: 0.7rem; color: #8a8478;
+  font-size: 0.7rem; color: var(--dim);
   text-transform: uppercase; letter-spacing: 1px;
 }
 
@@ -42,8 +49,8 @@
   overflow-x: auto;
   padding: 12px 4px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #0e0e18, #05050a);
-  border: 1px solid #2a2a3a;
+  background: linear-gradient(180deg, var(--bg-2), var(--void));
+  border: 1px solid var(--line);
 }
 .op-strips { display: flex; gap: 8px; min-width: max-content; }
 .strip {
@@ -51,47 +58,50 @@
   padding: 8px 6px;
   border-radius: 12px;
   text-align: center;
-  background: linear-gradient(180deg, #181824, #0d0d16);
-  border: 1px solid #2a2a3a;
+  background: linear-gradient(180deg, var(--panel), var(--bg));
+  border: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 6px;
   transition: 0.15s;
 }
-.strip:hover { border-color: #d4af37; }
+.strip:hover { border-color: var(--primary); }
 .strip-label {
-  font-size: 0.62rem; color: #d4af37;
+  font-size: 0.62rem; color: var(--primary);
   text-transform: uppercase; letter-spacing: 0.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .strip-meter {
   height: 56px; width: 8px;
-  background: #000; border-radius: 4px;
+  background: var(--void); border-radius: 4px;
   margin: 0 auto; position: relative; overflow: hidden;
 }
 .meter-fill {
   position: absolute; bottom: 0; width: 100%; height: 0%;
-  background: linear-gradient(to top, #3ddc84, #ffd166);
+  background: linear-gradient(to top, var(--primary), var(--accent));
   transition: height 0.05s linear;
 }
+/* Vertical fader (modern spec — older bt-lr was invalid CSS) */
 .fader {
-  -webkit-appearance: slider-vertical;
-  writing-mode: bt-lr;
+  writing-mode: vertical-lr;
+  direction: rtl;
   width: 6px; height: 110px;
+  accent-color: var(--primary);
 }
 .strip-db {
-  font-size: 0.6rem; color: #8a8478;
+  font-size: 0.6rem; color: var(--dim);
   font-family: monospace;
 }
 .op-master {
   margin-top: 16px; padding: 16px; border-radius: 16px;
-  background: linear-gradient(180deg, #1a1a28, #0a0a12);
-  border: 1px solid #d4af37;
+  background: linear-gradient(180deg, var(--panel), var(--bg));
+  border: 1px solid var(--primary);
+  box-shadow: 0 0 20px var(--glow);
   display: flex; gap: 16px; align-items: center;
 }
 .op-master-meter {
   width: 12px; height: 90px;
-  background: #000; border-radius: 6px;
+  background: var(--void); border-radius: 6px;
   position: relative; overflow: hidden;
 }
 .op-master-meter .meter-fill {
-  background: linear-gradient(to top, #3ddc84, #ffd166, #ff3b3b);
+  background: linear-gradient(to top, var(--primary), var(--accent), #ff3b3b);
 }

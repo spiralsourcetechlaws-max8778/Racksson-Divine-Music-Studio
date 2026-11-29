@@ -1,73 +1,158 @@
 /* ============================================================
-   Orriphael — Themes (Golden / Indigo / Violet)
-   Version 4.6.0
+   Orriphael — Cosmic Theme System  (v5.0.0)
+   ------------------------------------------------------------
+   Five named themes + supporting cosmic palette.
+   Backward-compatible: --gold is an alias of --primary,
+   so existing rules using var(--gold) auto-retint per theme.
+   Old class names (.theme-golden / .theme-indigo / .theme-violet)
+   remain as aliases to the new themes.
    ============================================================ */
 
-/* ---------- Golden (default) ---------- */
-:root, .theme-golden {
-  --bg: #0a0a12;
-  --bg-2: #14141e;
-  --panel: #14141e;
-  --line: #2a2a3a;
-  --gold: #d4af37;
-  --gold-bright: #ffd966;
-  --text: #e6e1d5;
-  --dim: #8a8478;
-  --accent: #d4af37;
-  --glass: rgba(0,0,0,0.55);
-  --glow: rgba(212,175,55,0.4);
+/* ---------- Default = GOLDEN SOURCE ---------- */
+:root,
+.theme-golden-source,
+.theme-golden {                                    /* legacy alias */
+  /* Cosmic supporting palette (available to every theme) */
+  --void:        #060914;
+  --night:       #0C0A20;
+  --deep-blue:   #07172C;
+  --panel-dark:  #11152B;
+
+  /* Backgrounds */
+  --bg:    #100E16;
+  --bg-2:  #14121E;
+
+  /* Surfaces */
+  --panel: #14121E;
+  --line:  #2A2434;
+
+  /* Primary / accent */
+  --primary:      #D9AD45;
+  --primary-rgb:  217, 173, 69;
+  --primary-dark: #A6802A;
+  --accent:       #F1D58A;
+  --accent-rgb:   241, 213, 138;
+
+  /* Backward-compatible aliases */
+  --gold:        var(--primary);
+  --gold-bright: var(--accent);
+
+  /* Text */
+  --text: #EDE6D8;
+  --dim:  #8A8478;
+
+  /* Effects */
+  --glass:        rgba(6, 9, 20, 0.65);
+  --glass-strong: rgba(6, 9, 20, 0.88);
+  --glow:         rgba(var(--primary-rgb), 0.35);
+  --glow-strong:  rgba(var(--primary-rgb), 0.65);
+
   color-scheme: dark;
 }
 
-/* ---------- Indigo ---------- */
-.theme-indigo {
-  --bg: #0a0a1a;
-  --bg-2: #14142a;
-  --panel: #14142a;
-  --line: #2a2a4a;
-  --gold: #7b8fff;
-  --gold-bright: #a8b8ff;
-  --text: #e0e4ff;
-  --dim: #7c82a8;
-  --accent: #7b8fff;
-  --glass: rgba(0,0,20,0.6);
-  --glow: rgba(123,143,255,0.4);
+/* ---------- COSMIC GREEN ---------- */
+.theme-cosmic-green {
+  --bg:    #061510;
+  --bg-2:  #0A1F18;
+  --panel: #0A1F18;
+  --line:  #123A2E;
+
+  --primary:      #087F65;
+  --primary-rgb:  8, 127, 101;
+  --primary-dark: #045C48;
+  --accent:       #55D9C1;
+  --accent-rgb:   85, 217, 193;
+
+  --text: #D8EDE6;
+  --dim:  #6E8F84;
+
+  --glass:        rgba(6, 21, 16, 0.65);
+  --glass-strong: rgba(6, 21, 16, 0.88);
+  --glow:         rgba(var(--accent-rgb), 0.35);
+  --glow-strong:  rgba(var(--accent-rgb), 0.65);
 }
 
-/* ---------- Violet ---------- */
-.theme-violet {
-  --bg: #12071e;
-  --bg-2: #1e0f30;
-  --panel: #1e0f30;
-  --line: #3a1a5a;
-  --gold: #c084fc;
-  --gold-bright: #e0b0ff;
-  --text: #ede0ff;
-  --dim: #9578b8;
-  --accent: #c084fc;
-  --glass: rgba(20,5,35,0.6);
-  --glow: rgba(192,132,252,0.4);
+/* ---------- MYSTIC INDIGO ---------- */
+.theme-mystic-indigo,
+.theme-indigo {                                    /* legacy alias */
+  --bg:    #0C0A20;
+  --bg-2:  #12102E;
+  --panel: #12102E;
+  --line:  #2A2450;
+
+  --primary:      #463B86;
+  --primary-rgb:  70, 59, 134;
+  --primary-dark: #2E265C;
+  --accent:       #B8A7E8;
+  --accent-rgb:   184, 167, 232;
+
+  --text: #E2DCFF;
+  --dim:  #8B84B0;
+
+  --glass:        rgba(12, 10, 32, 0.7);
+  --glass-strong: rgba(12, 10, 32, 0.9);
+  --glow:         rgba(var(--accent-rgb), 0.35);
+  --glow-strong:  rgba(var(--accent-rgb), 0.65);
 }
 
-/* ---------- Body backgrounds per theme ---------- */
-body.theme-golden {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(212,175,55,0.06), transparent 60%),
-    var(--bg);
-}
-body.theme-indigo {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(123,143,255,0.08), transparent 60%),
-    var(--bg);
-}
-body.theme-violet {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(192,132,252,0.08), transparent 60%),
-    var(--bg);
+/* ---------- CELESTIAL BLUE ---------- */
+.theme-celestial-blue {
+  --bg:    #07172C;
+  --bg-2:  #0A2038;
+  --panel: #0A2038;
+  --line:  #163B5C;
+
+  --primary:      #397BCB;
+  --primary-rgb:  57, 123, 203;
+  --primary-dark: #245794;
+  --accent:       #35C9E8;
+  --accent-rgb:   53, 201, 232;
+
+  --text: #DCEEFF;
+  --dim:  #7A9ABF;
+
+  --glass:        rgba(7, 23, 44, 0.7);
+  --glass-strong: rgba(7, 23, 44, 0.9);
+  --glow:         rgba(var(--accent-rgb), 0.35);
+  --glow-strong:  rgba(var(--accent-rgb), 0.65);
 }
 
-/* ---------- Selection ---------- */
-::selection { background: var(--gold); color: #000; }
+/* ---------- PRISMATIC ETHER ---------- */
+.theme-prismatic-ether,
+.theme-violet {                                    /* legacy alias */
+  --bg:    #100B20;
+  --bg-2:  #17112E;
+  --panel: #17112E;
+  --line:  #2E2252;
 
-/* ---------- Focus rings ---------- */
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  --primary:      #7957C8;
+  --primary-rgb:  121, 87, 200;
+  --primary-dark: #563B94;
+  --accent:       #35C9E8;
+  --accent-rgb:   53, 201, 232;
+
+  --text: #EDE4FF;
+  --dim:  #8F7CB8;
+
+  --glass:        rgba(16, 11, 32, 0.7);
+  --glass-strong: rgba(16, 11, 32, 0.9);
+  --glow:         rgba(var(--accent-rgb), 0.35);
+  --glow-strong:  rgba(var(--accent-rgb), 0.65);
+}
+
+/* ---------- Body: one cosmic gradient that reuses theme vars ----------
+   Because --primary-rgb and --accent-rgb change per theme, this single
+   rule automatically renders the correct hue for every theme — no
+   per-theme body overrides needed.
+   ------------------------------------------------------------------- */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 15% 8%,  rgba(var(--primary-rgb), 0.12), transparent 55%),
+    radial-gradient(circle at 88% 92%, rgba(var(--accent-rgb),  0.07), transparent 55%);
+  background-attachment: fixed;
+}
+
+/* ---------- Selection & focus ---------- */
+::selection { background: var(--accent); color: var(--void); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

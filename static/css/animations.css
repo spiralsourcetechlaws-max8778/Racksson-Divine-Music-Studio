@@ -1,40 +1,40 @@
 /* ============================================================
    Orriphael — Animations & Motion
-   Version 4.6.0
+   Version 5.0.0 · Cosmic Theme System
    ============================================================ */
 
-@keyframes opFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes opSlideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes opFadeIn    { from { opacity: 0; } to { opacity: 1; } }
+@keyframes opSlideUp   { from { opacity: 0; transform: translateY(16px);  } to { opacity: 1; transform: translateY(0); } }
 @keyframes opSlideDown { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes opScaleIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+@keyframes opScaleIn   { from { opacity: 0; transform: scale(0.92); }       to { opacity: 1; transform: scale(1); } }
 
 @keyframes opPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.75; transform: scale(1.03); }
+  50%      { opacity: 0.75; transform: scale(1.03); }
 }
 @keyframes opGlow {
-  0%, 100% { box-shadow: 0 0 4px var(--glow, rgba(212,175,55,0.4)); }
-  50% { box-shadow: 0 0 18px var(--glow, rgba(212,175,55,0.6)); }
+  0%, 100% { box-shadow: 0 0 4px  var(--glow,        rgba(217,173,69,0.35)); }
+  50%      { box-shadow: 0 0 18px var(--glow-strong, rgba(217,173,69,0.65)); }
 }
 @keyframes opSpin { to { transform: rotate(360deg); } }
 @keyframes opBounce {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  50%      { transform: translateY(-6px); }
 }
 @keyframes opRotateSacred {
   from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  to   { transform: rotate(360deg); }
 }
 
-.anim-fade { animation: opFadeIn 0.35s ease-out; }
-.anim-slide-up { animation: opSlideUp 0.35s ease-out; }
+.anim-fade       { animation: opFadeIn   0.35s ease-out; }
+.anim-slide-up   { animation: opSlideUp  0.35s ease-out; }
 .anim-slide-down { animation: opSlideDown 0.35s ease-out; }
-.anim-scale { animation: opScaleIn 0.28s ease-out; }
+.anim-scale      { animation: opScaleIn  0.28s ease-out; }
 
-.pulsing { animation: opPulse 1.8s ease-in-out infinite; }
-.glowing { animation: opGlow 2.4s ease-in-out infinite; }
-.spinning { animation: opSpin 2s linear infinite; }
-.bouncing { animation: opBounce 0.6s ease-in-out infinite; }
+.pulsing       { animation: opPulse 1.8s ease-in-out infinite; }
+.glowing       { animation: opGlow  2.4s ease-in-out infinite; }
+.spinning      { animation: opSpin  2s linear infinite; }
+.bouncing      { animation: opBounce 0.6s ease-in-out infinite; }
 .sacred-rotate { animation: opRotateSacred 20s linear infinite; }
 
 /* Button press */
