@@ -1,17 +1,13 @@
 /**
  * Orriphael main.js — Global UI glue
- * Version: 4.6.0
- * Theme switching · sound feedback · toasts · navigation · shortcuts
+ * Version: 5.0.0
+ * Theme switching · sound feedback · toasts · navigation
  */
 (function(){
 'use strict';
 
-// ============================================================
-// DOM READY
-// ============================================================
 document.addEventListener('DOMContentLoaded', () => {
   console.log('[Orriphael] Main UI initialised');
-
   restoreTheme();
   initSoundFeedback();
   wireGlobalFeedback();
@@ -83,8 +79,10 @@ function wireGlobalFeedback(){
     '.module-card', '.dash-card', '.db-card', '.nav-link', '.theme-btn',
     '.snapshot-btn', '.scene-btn', '.dl-btn', '.dl-tab', '.dl-item button',
     '.mt-btn', '.au-btn', '.au-preset', '.an-btn', '.mi-btn',
-    '.sp-btn', '.sp-mini', '.sp-scene', '.lab-rec-btn',
-    '.harm-chakra', '.take-btn', '.lc-btn'
+    '.sp-btn', '.sp-mini', '.sp-scene', '.sp-songslot', '.lab-rec-btn',
+    '.harm-chakra', '.take-btn', '.lc-btn',
+    // v3/v4 module button classes
+    '.ar-btn', '.mx-btn', '.pr-btn', '.db-btn'
   ].join(',');
 
   document.querySelectorAll(selector).forEach(el => {
@@ -198,18 +196,11 @@ function wireKeyboardShortcuts(){
     const target = e.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
 
-    // Ctrl/Cmd + S = save
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
-      e.preventDefault();
-      const btn = document.getElementById('saveProjectBtn') || document.getElementById('spSave');
-      if (btn) btn.click();
-      else if (window.OrriphaelSession && window.OrriphaelSession.save){
-        window.OrriphaelSession.save().then(() => showToast('Session saved'));
-      }
-      return;
-    }
-
-    // Esc = stop playback
+    // Escape = stop global playback (idempotent — module handlers can also run)
+    // Ctrl+S intentionally NOT handled here: each module owns its save.
+    // (Removed in v5.0.0 — main.js + studio_pro.js both fired on Ctrl+S →
+    //  two POSTs; on arranger/piano-roll it saved mixer session state, not
+    //  the page's own data.)
     if (e.key === 'Escape'){
       if (window.Orriphael && window.Orriphael.isPlaying){
         window.Orriphael.stop();

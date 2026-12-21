@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """
 Orriphael Music Studio — Flask Backend
-Version: 4.9.0 · Full Enterprise · Sentry · WebSocket · Analytics
+Version: 5.0.0 · Full Enterprise · Sentry · WebSocket · Analytics
 """
 import os, io, json, time, zipfile, logging
 from logging.handlers import RotatingFileHandler
 from datetime import datetime, timedelta, timezone
 from flask import (
     Flask, render_template, request, jsonify,
-    send_from_directory, Response, make_response
+    send_from_directory, send_file, Response, make_response
 )
 from werkzeug.exceptions import HTTPException
 
@@ -25,6 +25,19 @@ from utils.cloud_storage import get_storage
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# ============================================================
+# MODULE VERSIONS (bump on client module update)
+# ============================================================
+MODULES = {
+    'arranger': 'v3',
+    'studio_pro': 'v3',
+    'mixer': 'v4',
+    'piano_roll': 'v2',
+    'midi': 'v1',
+    'recorder': 'v1',
+}
+
 app = Flask(
     __name__,
     static_folder=os.path.join(BASE_DIR, 'static'),
@@ -235,7 +248,7 @@ def index(): return render_template('index.html', title="Orriphael")
 def dashboard(): return render_template('dashboard.html', title="Dashboard")
 
 @app.route('/studio_pro')
-def studio_pro(): return render_template('studio_pro.html', title="Studio Pro")
+def studio_pro(): return render_template('studio_pro.html', title="Studio Pro 3.0")
 
 @app.route('/mixer')
 def mixer(): return render_template('mixer.html', title="Mixer")
@@ -253,7 +266,7 @@ def instrumentals(): return render_template('instrumentals.html', title="Instrum
 def recorder(): return render_template('recorder.html', title="Recorder")
 
 @app.route('/orriphael')
-def orriphael_mixer(): return render_template('orriphael-mixer.html', title="Mixer 3.0")
+def orriphael_mixer(): return render_template('orriphael-mixer.html', title="Mixer 4.0")
 
 @app.route('/orriphael-fx')
 def orriphael_fx(): return render_template('orriphael-fx.html', title="FX Rack")
@@ -273,7 +286,7 @@ def orriphael_dashboard(): return render_template('orriphael-dashboard.html', ti
 def orriphael_recorder(): return render_template('orriphael-recorder.html', title="Recorder")
 
 @app.route('/orriphael-arranger')
-def orriphael_arranger(): return render_template('orriphael-arranger.html', title="Arranger")
+def orriphael_arranger(): return render_template('orriphael-arranger.html', title="Arranger V3")
 
 @app.route('/orriphael-downloads')
 def orriphael_downloads(): return render_template('orriphael-downloads.html', title="Downloads")
@@ -303,7 +316,7 @@ def orriphael_analysis(): return render_template('orriphael-analysis.html', titl
 def orriphael_midi(): return render_template('orriphael-midi.html', title="MIDI")
 
 @app.route('/orriphael-pianoroll')
-def orriphael_pianoroll(): return render_template('orriphael-pianoroll.html', title="Piano Roll")
+def orriphael_pianoroll(): return render_template('orriphael-pianoroll.html', title="Piano Roll V2")
 
 @app.route('/orriphael-export-pro')
 def orriphael_export_pro(): return render_template('orriphael-export-pro.html', title="Export Pro")
@@ -526,6 +539,46 @@ def api_starter_pack_download(slug):
     return send_from_directory(DATA_DIR, pack['json_file'], as_attachment=True,
                                download_name=f"Orriphael_{slug}.json")
 
+# ============================================================
+# STARTER PACKS — ZIP download + load counter (client fixes)
+# ============================================================
+@app.route('/api/starter-packs/all/zip')
+@rate_limit()
+def api_starter_packs_all_zip():
+    try:
+        packs = database.list_starter_packs() or []
+    except Exception:
+        packs = []
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for p in packs:
+            try:
+                fn = p.get('json_file') if isinstance(p, dict) else None
+                if not fn:
+                    continue
+                fp = os.path.join(DATA_DIR, fn)
+                if os.path.exists(fp):
+                    zf.write(fp, arcname=fn)
+            except Exception:
+                continue
+    buf.seek(0)
+    return send_file(buf, mimetype='application/zip',
+                     as_attachment=True,
+                     download_name=f"Orriphael_Starters_{int(time.time())}.zip")
+
+
+@app.route('/api/starter-packs/<slug>/load', methods=['POST'])
+def api_starter_pack_load(slug):
+    try:
+        for m in ('increment_starter_load', 'increment_starter_loads', 'bump_starter_load'):
+            if hasattr(database, m):
+                getattr(database, m)(slug)
+                break
+    except Exception:
+        pass
+    return jsonify({'status': 'ok'})
+
+
 @app.route('/api/exports', methods=['GET', 'POST'])
 def api_exports():
     if request.method == 'POST':
@@ -568,14 +621,16 @@ def api_sidechain_presets():
 # ============================================================
 @app.route('/api/stats')
 def api_stats():
-    return jsonify(database.get_stats())
+    s = database.get_stats()
+    s['modules'] = MODULES
+    return jsonify(s)
 
 @app.route('/health')
 def health():
-    return jsonify({'status': 'ok', 'version': '4.9.0',
+    return jsonify({'status': 'ok', 'version': '5.0.0',
                     'time': datetime.now(timezone.utc).isoformat(),
                     'db': os.path.exists(os.path.join(BASE_DIR, 'database.db')),
-                    'websocket': SOCKETIO_AVAILABLE})
+                    'websocket': SOCKETIO_AVAILABLE, 'modules': MODULES})
 
 @app.route('/metrics')
 def metrics():
@@ -653,7 +708,7 @@ def handler_uncaught(e):
 # MAIN
 # ============================================================
 if __name__ == '__main__':
-    app.logger.info(f"Orriphael v4.9.0 starting on {app.config['HOST']}:{app.config['PORT']}")
+    app.logger.info(f"Orriphael v5.0.0 starting on {app.config['HOST']}:{app.config['PORT']}")
     if socketio:
         socketio.run(app,
                      host=app.config['HOST'],
