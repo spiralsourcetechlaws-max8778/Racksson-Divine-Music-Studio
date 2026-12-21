@@ -1,90 +1,142 @@
 {% extends "base.html" %}
 {% block head %}
-<title>Orriphael · Arranger V2</title>
+<title>Orriphael · Arranger V3</title>
 <style>
-.ar-wrap{max-width:1300px;margin:0 auto;padding:16px}
-.ar-hero{text-align:center;padding:16px 0}
-.ar-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
-.ar-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.ar-wrap{max-width:1400px;margin:0 auto;padding:16px}
+.ar-hero{text-align:center;padding:14px 0}
+.ar-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px;font-size:1.6rem}
+.ar-hero p{color:#a09a8c;margin:0;font-size:.88rem}
 .ar-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
   padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
 .ar-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
   background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
-  padding:12px 16px;margin:16px 0}
-.ar-btn{padding:8px 16px;border-radius:20px;background:#1e1e2c;
+  padding:10px 14px;margin:10px 0}
+.ar-btn{padding:6px 14px;border-radius:18px;background:#1e1e2c;
   border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
-  font-size:.8rem;min-height:38px;transition:.15s}
+  font-size:.78rem;min-height:34px;transition:.15s}
 .ar-btn:hover{border-color:var(--gold);color:var(--gold)}
 .ar-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
   color:#0a0a0a;border:none;font-weight:700}
 .ar-btn:disabled{opacity:.4;cursor:not-allowed}
-.ar-lib{max-height:160px;overflow-y:auto;background:#0f0f1a;
-  border:1px solid #2a2a3a;border-radius:12px;padding:8px;margin-bottom:14px}
-.ar-lib-item{padding:8px 12px;border-radius:8px;cursor:pointer;
-  color:#c8c1b2;font-size:.82rem;border:1px solid transparent}
+.ar-btn.icon{padding:6px 10px;min-width:34px}
+.ar-time{color:#c8c1b2;font-family:'JetBrains Mono',monospace;
+  font-size:.78rem;margin-left:auto}
+.ar-subbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  background:#0f0f1a;border:1px solid #2a2a3a;border-radius:10px;
+  padding:6px 14px;margin:6px 0;font-size:.72rem;color:#a09a8c}
+.ar-subbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.ar-subbar input[type=number]{width:56px;padding:2px 6px;background:#0a0a12;
+  border:1px solid #2a2a3a;color:#e6e1d5;border-radius:4px;font-size:.7rem}
+.ar-subbar input[type=range]{width:80px}
+.ar-subbar select{background:#0a0a12;border:1px solid #2a2a3a;
+  color:#e6e1d5;border-radius:4px;padding:2px 4px;font-size:.7rem}
+.ar-lib{max-height:130px;overflow-y:auto;background:#0f0f1a;
+  border:1px solid #2a2a3a;border-radius:12px;padding:6px;margin-bottom:10px}
+.ar-lib-item{padding:6px 10px;border-radius:8px;cursor:pointer;
+  color:#c8c1b2;font-size:.78rem;border:1px solid transparent;display:flex;
+  justify-content:space-between;align-items:center}
 .ar-lib-item:hover{background:#1a1a28;border-color:#2a2a3a}
 .ar-lib-item.selected{background:rgba(212,175,55,0.2);border-color:var(--gold);color:var(--gold)}
 .ar-tracks{background:#0f0f1a;border:1px solid #2a2a3a;border-radius:14px;
-  padding:10px;overflow-x:auto}
-.ar-track{display:flex;align-items:stretch;gap:6px;margin-bottom:8px;min-height:70px}
-.ar-track-label{width:150px;flex-shrink:0;background:#181824;border-radius:8px;
-  padding:8px;color:var(--gold);font-size:.75rem;display:flex;
-  flex-direction:column;justify-content:center;gap:4px}
+  padding:8px;overflow-x:auto}
+.ar-track{display:flex;align-items:stretch;gap:6px;margin-bottom:8px;min-height:90px}
+.ar-track.muted{opacity:.55}
+.ar-track.solo .ar-track-label{border:1px solid #3ddc84}
+.ar-track-label{width:170px;flex-shrink:0;background:#181824;border-radius:8px;
+  padding:8px;color:var(--gold);font-size:.72rem;display:flex;
+  flex-direction:column;gap:5px}
 .ar-track-label input[type=text]{width:100%;padding:2px 6px;background:#0a0a12;
   border:1px solid #2a2a3a;color:#e6e1d5;border-radius:4px;font-size:.72rem}
-.ar-track-label input[type=range]{width:100%}
-.ar-track-label .del{background:transparent;border:none;color:#ff5a5a;
-  cursor:pointer;font-size:.6rem;text-align:right;padding:0}
+.trk-btns{display:flex;gap:3px}
+.trk-btn{flex:1;padding:3px 6px;font-size:.62rem;border-radius:4px;
+  background:#1a1a28;border:1px solid #2a2a3a;color:#c8c1b2;cursor:pointer;
+  font-weight:600;transition:.1s}
+.trk-btn:hover{border-color:var(--gold);color:var(--gold)}
+.trk-btn.m.active{background:#ff5a5a;color:#000;border-color:#ff5a5a}
+.trk-btn.s.active{background:#3ddc84;color:#000;border-color:#3ddc84}
+.trk-sliders{display:flex;flex-direction:column;gap:3px}
+.trk-sliders label{display:flex;align-items:center;gap:4px;
+  font-size:.6rem;color:#8a8478}
+.trk-sliders input[type=range]{flex:1;height:10px}
+.trk-color{display:inline-block;width:14px;height:14px;border-radius:3px;
+  margin-top:3px;align-self:flex-start;border:1px solid #2a2a3a}
 .ar-lane{position:relative;background:#0a0a12;border:1px solid #2a2a3a;
-  border-radius:8px;flex:1;min-width:900px;height:70px;overflow:hidden;cursor:crosshair}
-.ar-clip{position:absolute;top:6px;height:58px;
+  border-radius:8px;flex:1;height:90px;overflow:hidden;cursor:crosshair}
+.ar-clip{position:absolute;top:6px;height:78px;
   background:linear-gradient(180deg,#2a1f0e,#1a1308);border:1px solid var(--gold);
-  border-radius:6px;color:var(--gold);font-size:.7rem;padding:4px 6px;
-  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
-  cursor:move;user-select:none;display:flex;flex-direction:column;justify-content:space-between}
+  border-radius:6px;color:var(--gold);font-size:.68rem;padding:3px 6px;
+  overflow:hidden;white-space:nowrap;cursor:move;user-select:none;
+  display:flex;flex-direction:column;justify-content:space-between}
 .ar-clip:hover{background:linear-gradient(180deg,#3a2c12,#241a0c)}
-.ar-clip .del{position:absolute;top:2px;right:4px;color:#ff5a5a;cursor:pointer;font-weight:bold}
+.ar-clip.selected{outline:2px solid #fff;outline-offset:-2px;box-shadow:0 0 8px rgba(255,255,255,0.5)}
+.ar-clip-actions{position:absolute;top:2px;right:4px;display:flex;gap:2px;z-index:3}
+.ar-clip-btn{background:rgba(0,0,0,.55);color:#ff5a5a;border:none;
+  border-radius:3px;padding:1px 5px;font-size:.58rem;cursor:pointer;font-weight:bold}
+.ar-clip-btn:hover{background:rgba(0,0,0,.85)}
 .ar-clip .fade-handle{position:absolute;top:0;bottom:0;width:6px;
   background:rgba(255,217,102,0.4);cursor:ew-resize;z-index:2}
-.ar-clip .fade-in{left:0;border-top-left-radius:6px;border-bottom-left-radius:6px}
-.ar-clip .fade-out{right:0;border-top-right-radius:6px;border-bottom-right-radius:6px}
-.ar-clip .fade-indicator{position:absolute;top:0;bottom:0;background:rgba(255,90,90,0.3);pointer-events:none}
-.ar-playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a;pointer-events:none;z-index:10}
-.ar-ruler{display:flex;margin-left:156px;margin-bottom:6px}
-.ar-ruler div{flex:0 0 60px;font-size:.62rem;color:#8a8478;
-  font-family:monospace;padding:2px 0 2px 4px;border-left:1px solid #2a2a3a}
+.ar-clip .fade-handle.fade-in{left:0}
+.ar-clip .fade-handle.fade-out{right:0}
+.ar-clip .fade-indicator{position:absolute;top:0;bottom:0;
+  background:rgba(255,90,90,0.25);pointer-events:none}
+.ar-playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a;
+  pointer-events:none;z-index:10}
+.ar-ruler{display:flex;margin-left:176px;margin-bottom:4px}
+.ar-ruler div{flex:0 0 var(--ruler-seg,60px);font-size:.6rem;color:#8a8478;
+  font-family:monospace;padding:2px 4px;border-left:1px solid #2a2a3a}
 .ar-empty{color:#666;font-size:.8rem;padding:20px;text-align:center}
-.ar-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
-  margin-top:12px;background:#0a0a12;padding:12px;
+.ar-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;
+  margin-top:10px;background:#0a0a12;padding:10px;
   border-radius:12px;border:1px solid #2a2a3a}
 .ar-stat{text-align:center}
 .ar-stat .num{color:var(--gold);font-family:'JetBrains Mono',monospace;
-  font-weight:700;font-size:1.1rem}
-.ar-stat .lbl{color:#666;font-size:.65rem;text-transform:uppercase;margin-top:2px}
+  font-weight:700;font-size:1rem}
+.ar-stat .lbl{color:#666;font-size:.6rem;text-transform:uppercase;margin-top:2px}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="ar-wrap">
   <div class="ar-hero">
-    <h1>🎼 Arranger V2</h1>
-    <p>Multi-track timeline · clip fades · crossfades · export</p>
+    <h1>🎼 Arranger V3</h1>
+    <p>Multi-track timeline · clip fades · crossfades · loop · stems · keyboard</p>
   </div>
 
   <div id="arError" class="ar-error" style="display:none;"></div>
 
   <div class="ar-toolbar">
-    <button class="ar-btn gold" id="arPlay">▶ Play</button>
+    <button class="ar-btn gold" id="arPlay" title="Space">▶ Play</button>
     <button class="ar-btn" id="arStop">⏹ Stop</button>
-    <button class="ar-btn" id="arAddTrack">+ Add Track</button>
-    <button class="ar-btn" id="arExport">⬇ Export WAV</button>
+    <button class="ar-btn icon" id="arUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="ar-btn icon" id="arRedo" title="Redo (Ctrl+Y)">↷</button>
+    <button class="ar-btn" id="arAddTrack">+ Track</button>
+    <button class="ar-btn" id="arExport">⬇ WAV</button>
+    <button class="ar-btn" id="arStems">⬇ Stems</button>
     <button class="ar-btn" id="arSave">💾 Save</button>
-    <label class="ar-btn" style="cursor:pointer;margin:0;">📂 Load<input type="file" id="arLoad" accept=".json" style="display:none;"></label>
-    <button class="ar-btn" id="arClear" style="margin-left:auto;color:#ff5a5a;">🗑 Clear</button>
-    <span style="color:#8a8478;font-family:monospace;font-size:.8rem;" id="arTime">0.00 / 0.00 s</span>
+    <label class="ar-btn" style="cursor:pointer;margin:0;">📂 Load
+      <input type="file" id="arLoad" accept=".json" style="display:none;">
+    </label>
+    <button class="ar-btn" id="arClear" style="color:#ff5a5a;">🗑 Clear</button>
+    <span class="ar-time" id="arTime">0.00 / 0.00 s</span>
   </div>
 
-  <h3 style="color:var(--gold);font-family:'Cinzel Decorative',serif;font-size:.95rem;margin:16px 0 8px;">
+  <div class="ar-subbar">
+    <label>Loop <input type="checkbox" id="arLoopEn"></label>
+    <input type="number" id="arLoopStart" step="0.25" min="0" value="0">
+    <span>→</span>
+    <input type="number" id="arLoopEnd" step="0.25" min="0" value="4">
+    <label>Snap <input type="checkbox" id="arSnap" checked></label>
+    <select id="arGrid">
+      <option value="0.0625">1/16</option>
+      <option value="0.125">1/8</option>
+      <option value="0.25" selected>1/4</option>
+      <option value="0.5">1/2</option>
+      <option value="1">Bar</option>
+    </select>
+    <label>Zoom <input type="range" id="arZoom" min="20" max="200" value="60"></label>
+  </div>
+
+  <h3 style="color:var(--gold);font-family:'Cinzel Decorative',serif;font-size:.9rem;margin:10px 0 6px;">
     📼 Take Library — click a take, then click a lane
   </h3>
   <div class="ar-lib" id="arLib"></div>
@@ -94,14 +146,16 @@
   <div class="ar-stats">
     <div class="ar-stat"><div class="num" id="arTrackCount">0</div><div class="lbl">Tracks</div></div>
     <div class="ar-stat"><div class="num" id="arClipCount">0</div><div class="lbl">Clips</div></div>
-    <div class="ar-stat"><div class="num" id="arDuration">0</div><div class="lbl">Duration (s)</div></div>
+    <div class="ar-stat"><div class="num" id="arDuration">0</div><div class="lbl">Duration</div></div>
     <div class="ar-stat"><div class="num" id="arBpm">90</div><div class="lbl">BPM</div></div>
+    <div class="ar-stat"><div class="num" id="arSel">—</div><div class="lbl">Selected</div></div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/orriphael-arranger-v2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-export-pro.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-arranger-v3.js') }}"></script>
 <script>
 (function(){
 'use strict';
@@ -110,23 +164,38 @@ let arranger = null;
 let selectedTake = null;
 const takeNames = new Map();
 const takeDurations = {};
+let drag = null;   // active drag state
+
+function pxPerSec(){ return arranger ? arranger.pixelsPerSec : 60; }
 
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('Engine not loaded');
-    if (!window.OrriphaelArrangerV2) throw new Error('Arranger V2 not loaded');
+    if (!window.OrriphaelArrangerV3) throw new Error('Arranger V3 not loaded');
     if (!window.TakeStore) throw new Error('Take store not loaded');
 
     await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
-    arranger = new OrriphaelArrangerV2();
+    arranger = new OrriphaelArrangerV3();
 
-    // Default tracks
-    ['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal'].forEach(n => arranger.addTrack(n));
+    arranger.addTracksBulk(['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal']);
 
     await loadLibrary();
     renderTracks();
     wireToolbar();
+    wireGlobalHandlers();
+    wireKeyboard();
+
+    // Playhead via event emitter (AR-C1 fix)
+    arranger.on('playhead', (pos) => {
+      $('arTime').textContent = pos.toFixed(2) + ' / ' + arranger.durationSec.toFixed(2) + ' s';
+      document.querySelectorAll('[data-playhead]').forEach(ph => {
+        ph.style.left = (pos * pxPerSec()) + 'px';
+      });
+    });
+    arranger.on('stop', () => { $('arPlay').textContent = '▶ Play'; });
+
     $('arBpm').textContent = window.Orriphael.bpm || 90;
+    window.addEventListener('orriphael:take-added', loadLibrary);
   } catch(e){
     showError(e.message);
   }
@@ -152,7 +221,8 @@ async function loadLibrary(){
     takeDurations[t.id] = buf ? buf.duration : t.duration;
     const el = document.createElement('div');
     el.className = 'ar-lib-item' + (selectedTake === t.id ? ' selected' : '');
-    el.innerHTML = `🎵 ${t.name} <span style="color:#8a8478;font-size:.7rem;">${t.instrument} · ${takeDurations[t.id].toFixed(1)}s</span>`;
+    el.innerHTML = `<span>🎵 ${t.name}</span>
+      <span style="color:#8a8478;font-size:.7rem;">${t.instrument} · ${takeDurations[t.id].toFixed(1)}s</span>`;
     el.onclick = () => {
       selectedTake = t.id;
       document.querySelectorAll('.ar-lib-item').forEach(x => x.classList.remove('selected'));
@@ -165,6 +235,7 @@ async function loadLibrary(){
 function renderTracks(){
   const c = $('arTracks');
   c.innerHTML = '';
+  const PX = pxPerSec();
   arranger.computeDuration();
   $('arTrackCount').textContent = arranger.tracks.length;
 
@@ -173,135 +244,153 @@ function renderTracks(){
   $('arClipCount').textContent = totalClips;
   $('arDuration').textContent = arranger.durationSec.toFixed(0);
 
-  // Ruler
   const ruler = document.createElement('div');
   ruler.className = 'ar-ruler';
-  for (let i = 0; i < Math.ceil(arranger.durationSec); i++){
+  ruler.style.setProperty('--ruler-seg', PX + 'px');
+  const rulerLen = Math.ceil(arranger.durationSec);
+  for (let i = 0; i < rulerLen; i++){
     const d = document.createElement('div');
     d.textContent = i + 's';
     ruler.appendChild(d);
   }
   c.appendChild(ruler);
 
-  const PX_PER_SEC = 60;
-
   arranger.tracks.forEach(track => {
     const row = document.createElement('div');
-    row.className = 'ar-track';
+    row.className = 'ar-track'
+      + (track.muted ? ' muted' : '')
+      + (track.soloed ? ' solo' : '');
 
-    // Label column
+    // --- Label column ---
     const label = document.createElement('div');
     label.className = 'ar-track-label';
+
     const nameInput = document.createElement('input');
-    nameInput.type = 'text';
-    nameInput.value = track.name;
-    nameInput.onchange = () => { track.name = nameInput.value; };
-    const vol = document.createElement('input');
-    vol.type = 'range'; vol.min = '0'; vol.max = '1'; vol.step = '0.01';
-    vol.value = track.gain;
-    vol.oninput = () => { track.gain = parseFloat(vol.value); };
-    const del = document.createElement('button');
-    del.className = 'del'; del.textContent = '🗑 remove';
-    del.onclick = () => { arranger.removeTrack(track.id); renderTracks(); };
+    nameInput.type = 'text'; nameInput.value = track.name;
+    nameInput.onchange = () => { track.name = nameInput.value; arranger._pushUndo(); };
     label.appendChild(nameInput);
-    label.appendChild(vol);
-    label.appendChild(del);
+
+    const btns = document.createElement('div');
+    btns.className = 'trk-btns';
+
+    const mBtn = document.createElement('button');
+    mBtn.className = 'trk-btn m' + (track.muted ? ' active' : '');
+    mBtn.textContent = 'M'; mBtn.title = 'Mute';
+    mBtn.onclick = () => {
+      arranger.updateTrack(track.id, { muted: !track.muted });
+      renderTracks();
+    };
+    btns.appendChild(mBtn);
+
+    const sBtn = document.createElement('button');
+    sBtn.className = 'trk-btn s' + (track.soloed ? ' active' : '');
+    sBtn.textContent = 'S'; sBtn.title = 'Solo';
+    sBtn.onclick = () => {
+      arranger.updateTrack(track.id, { soloed: !track.soloed });
+      renderTracks();
+    };
+    btns.appendChild(sBtn);
+
+    const dupBtn = document.createElement('button');
+    dupBtn.className = 'trk-btn'; dupBtn.textContent = '⧉'; dupBtn.title = 'Duplicate track';
+    dupBtn.onclick = () => { arranger.duplicateTrack(track.id); renderTracks(); };
+    btns.appendChild(dupBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'trk-btn'; delBtn.textContent = '×'; delBtn.title = 'Remove track';
+    delBtn.style.color = '#ff5a5a';
+    delBtn.onclick = () => { arranger.removeTrack(track.id); renderTracks(); };
+    btns.appendChild(delBtn);
+
+    label.appendChild(btns);
+
+    const sliders = document.createElement('div');
+    sliders.className = 'trk-sliders';
+
+    const volWrap = document.createElement('label');
+    volWrap.innerHTML = '<span>Vol</span>';
+    const volIn = document.createElement('input');
+    volIn.type = 'range'; volIn.min = '0'; volIn.max = '1'; volIn.step = '0.01';
+    volIn.value = track.gain;
+    volIn.oninput = () => { track.gain = parseFloat(volIn.value); };
+    volIn.onchange = () => { arranger._pushUndo(); };
+    volWrap.appendChild(volIn);
+    sliders.appendChild(volWrap);
+
+    const panWrap = document.createElement('label');
+    panWrap.innerHTML = '<span>Pan</span>';
+    const panIn = document.createElement('input');
+    panIn.type = 'range'; panIn.min = '-1'; panIn.max = '1'; panIn.step = '0.01';
+    panIn.value = track.pan;
+    panIn.oninput = () => { track.pan = parseFloat(panIn.value); };
+    panIn.onchange = () => { arranger._pushUndo(); };
+    panWrap.appendChild(panIn);
+    sliders.appendChild(panWrap);
+
+    label.appendChild(sliders);
+
+    const swatch = document.createElement('div');
+    swatch.className = 'trk-color';
+    swatch.style.background = track.color;
+    swatch.title = 'Track color';
+    label.appendChild(swatch);
+
     row.appendChild(label);
 
-    // Lane
+    // --- Lane ---
     const lane = document.createElement('div');
     lane.className = 'ar-lane';
     lane.dataset.track = track.id;
-    lane.style.width = (arranger.durationSec * PX_PER_SEC) + 'px';
+    lane.style.width = (arranger.durationSec * PX) + 'px';
 
-    lane.addEventListener('click', (e) => {
-      if (!selectedTake) return;
-      if (e.target.closest('.ar-clip')) return;
-      const rect = lane.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const startSec = Math.max(0, x / PX_PER_SEC);
-      const dur = takeDurations[selectedTake] || 2;
-      arranger.addClip(track.id, {
-        takeId: selectedTake,
-        startSec,
-        offsetSec: 0,
-        durationSec: dur,
-        fadeInSec: 0,
-        fadeOutSec: 0,
-        gain: 1,
-      });
-      renderTracks();
-    });
-
-    // Clips
     track.clips.forEach((clip, i) => {
       const el = document.createElement('div');
-      el.className = 'ar-clip';
-      el.style.left = (clip.startSec * PX_PER_SEC) + 'px';
-      el.style.width = Math.max(20, clip.durationSec * PX_PER_SEC) + 'px';
-      el.innerHTML = `
-        <div>
-          <span>${takeNames.get(clip.takeId) || 'clip'}</span>
-          <span style="font-size:.62rem;color:#8a8478;">${clip.durationSec.toFixed(1)}s</span>
-        </div>
-        <div class="fade-handle fade-in" data-fade="in" data-idx="${i}"></div>
-        <div class="fade-handle fade-out" data-fade="out" data-idx="${i}"></div>
-        ${clip.fadeInSec > 0 ? `<div class="fade-indicator" style="left:0;width:${clip.fadeInSec * PX_PER_SEC}px;border-radius:6px 0 0 6px;"></div>` : ''}
-        ${clip.fadeOutSec > 0 ? `<div class="fade-indicator" style="right:0;width:${clip.fadeOutSec * PX_PER_SEC}px;border-radius:0 6px 6px 0;"></div>` : ''}
-        <span class="del">×</span>
-      `;
+      el.className = 'ar-clip'
+        + (arranger.selection.trackId === track.id && arranger.selection.clipIndex === i ? ' selected' : '');
+      el.style.left = (clip.startSec * PX) + 'px';
+      el.style.width = Math.max(20, clip.durationSec * PX) + 'px';
+      el.dataset.track = track.id;
+      el.dataset.clipIdx = i;
 
-      el.querySelector('.del').onclick = (ev) => {
-        ev.stopPropagation();
-        arranger.removeClip(track.id, i);
-        renderTracks();
-      };
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;gap:4px;';
+      head.innerHTML = `<span>${takeNames.get(clip.takeId) || 'clip'}</span>
+        <span style="font-size:.6rem;color:#8a8478;">${clip.durationSec.toFixed(1)}s</span>`;
+      el.appendChild(head);
 
-      // Fade handle drag
-      el.querySelectorAll('.fade-handle').forEach(handle => {
-        handle.addEventListener('mousedown', (ev) => {
-          ev.stopPropagation();
-          ev.preventDefault();
-          const fadeType = handle.dataset.fade;
-          const rect = el.getBoundingClientRect();
-          const onMove = (moveEv) => {
-            if (fadeType === 'in'){
-              const fadeIn = Math.max(0, Math.min(clip.durationSec, (moveEv.clientX - rect.left) / PX_PER_SEC));
-              clip.fadeInSec = fadeIn;
-            } else {
-              const fadeOut = Math.max(0, Math.min(clip.durationSec, (rect.right - moveEv.clientX) / PX_PER_SEC));
-              clip.fadeOutSec = fadeOut;
-            }
-            renderTracks();
-          };
-          const onUp = () => {
-            document.removeEventListener('mousemove', onMove);
-            document.removeEventListener('mouseup', onUp);
-          };
-          document.addEventListener('mousemove', onMove);
-          document.addEventListener('mouseup', onUp);
-        });
-      });
+      const actions = document.createElement('div');
+      actions.className = 'ar-clip-actions';
+      const delBtn = document.createElement('button');
+      delBtn.className = 'ar-clip-btn'; delBtn.textContent = '×'; delBtn.title = 'Delete';
+      delBtn.onclick = (ev) => { ev.stopPropagation(); arranger.removeClip(track.id, i); renderTracks(); };
+      actions.appendChild(delBtn);
+      el.appendChild(actions);
 
-      // Drag to move
-      let dragging = false, dx0 = 0, start0 = 0;
-      el.addEventListener('mousedown', (ev) => {
-        if (ev.target.classList.contains('del') || ev.target.classList.contains('fade-handle')) return;
-        dragging = true; dx0 = ev.clientX; start0 = clip.startSec;
-        ev.preventDefault();
-      });
-      document.addEventListener('mousemove', (ev) => {
-        if (!dragging) return;
-        const dx = ev.clientX - dx0;
-        clip.startSec = Math.max(0, start0 + dx / PX_PER_SEC);
-        el.style.left = (clip.startSec * PX_PER_SEC) + 'px';
-      });
-      document.addEventListener('mouseup', () => { dragging = false; });
+      const fadeInH = document.createElement('div');
+      fadeInH.className = 'fade-handle fade-in';
+      fadeInH.dataset.fade = 'in';
+      el.appendChild(fadeInH);
+
+      const fadeOutH = document.createElement('div');
+      fadeOutH.className = 'fade-handle fade-out';
+      fadeOutH.dataset.fade = 'out';
+      el.appendChild(fadeOutH);
+
+      const fadeInInd = document.createElement('div');
+      fadeInInd.className = 'fade-indicator';
+      fadeInInd.dataset.ind = 'in';
+      fadeInInd.style.cssText = `left:0;width:${clip.fadeInSec * PX}px;pointer-events:none;`;
+      el.appendChild(fadeInInd);
+
+      const fadeOutInd = document.createElement('div');
+      fadeOutInd.className = 'fade-indicator';
+      fadeOutInd.dataset.ind = 'out';
+      fadeOutInd.style.cssText = `right:0;width:${clip.fadeOutSec * PX}px;pointer-events:none;`;
+      el.appendChild(fadeOutInd);
 
       lane.appendChild(el);
     });
 
-    // Playhead
     const ph = document.createElement('div');
     ph.className = 'ar-playhead';
     ph.style.left = '0px';
@@ -312,70 +401,250 @@ function renderTracks(){
     c.appendChild(row);
   });
 
-  // Playhead updater
-  arranger.onPlayhead = (pos) => {
-    $('arTime').textContent = pos.toFixed(2) + ' / ' + arranger.durationSec.toFixed(2) + ' s';
-    document.querySelectorAll('[data-playhead]').forEach(ph => {
-      ph.style.left = (pos * PX_PER_SEC) + 'px';
-    });
-  };
+  $('arSel').textContent = arranger.selection.trackId ? '✓' : '—';
+}
+
+// ============================================================
+// Global drag handlers (delegated, added ONCE)
+// ============================================================
+function wireGlobalHandlers(){
+  const container = $('arTracks');
+
+  container.addEventListener('mousedown', (e) => {
+    const clipEl = e.target.closest('.ar-clip');
+    const fadeEl = e.target.closest('.fade-handle');
+    const btnEl = e.target.closest('.ar-clip-btn');
+    const laneEl = e.target.closest('.ar-lane');
+
+    if (btnEl) return;  // button click handled by its own onclick
+
+    // Fade drag
+    if (fadeEl && clipEl){
+      const trackId = clipEl.dataset.track;
+      const clipIdx = parseInt(clipEl.dataset.clipIdx);
+      const track = arranger.tracks.find(t => t.id === trackId);
+      if (!track) return;
+      const clip = track.clips[clipIdx];
+      if (!clip) return;
+      const PX = pxPerSec();
+      const fadeType = fadeEl.dataset.fade;
+      const startX = e.clientX;
+      const initialFade = fadeType === 'in' ? clip.fadeInSec : clip.fadeOutSec;
+
+      drag = {
+        type: 'fade', clipEl, fadeType, startX, initialFade, PX,
+        onMove: (mx) => {
+          const deltaSec = (mx - startX) / PX;
+          let v;
+          if (fadeType === 'in') v = Math.max(0, Math.min(clip.durationSec, initialFade + deltaSec));
+          else v = Math.max(0, Math.min(clip.durationSec, initialFade - deltaSec));
+          if (fadeType === 'in') clip.fadeInSec = v;
+          else clip.fadeOutSec = v;
+          // Update indicator DOM directly — no full re-render
+          const ind = clipEl.querySelector(`.fade-indicator[data-ind="${fadeType}"]`);
+          if (ind) ind.style.width = (v * PX) + 'px';
+        },
+        onEnd: () => { arranger._pushUndo(); },
+      };
+      e.preventDefault();
+      return;
+    }
+
+    // Clip drag + select
+    if (clipEl){
+      const trackId = clipEl.dataset.track;
+      const clipIdx = parseInt(clipEl.dataset.clipIdx);
+      const track = arranger.tracks.find(t => t.id === trackId);
+      if (!track) return;
+      const clip = track.clips[clipIdx];
+      if (!clip) return;
+      const PX = pxPerSec();
+      const startX = e.clientX;
+      const initialStart = clip.startSec;
+
+      // Select
+      arranger.selection = { trackId, clipIndex: clipIdx };
+      document.querySelectorAll('.ar-clip').forEach(el => el.classList.remove('selected'));
+      clipEl.classList.add('selected');
+      $('arSel').textContent = '✓';
+
+      drag = {
+        type: 'clip', clipEl, startX, initialStart, PX, clip,
+        onMove: (mx) => {
+          const deltaSec = (mx - startX) / PX;
+          let newStart = Math.max(0, initialStart + deltaSec);
+          newStart = arranger.snap(newStart);
+          clip.startSec = newStart;
+          clipEl.style.left = (newStart * PX) + 'px';
+        },
+        onEnd: () => {
+          if (clip.startSec !== initialStart) arranger._pushUndo();
+        },
+      };
+      e.preventDefault();
+      return;
+    }
+
+    // Lane click — add clip
+    if (laneEl && selectedTake){
+      const trackId = laneEl.dataset.track;
+      const rect = laneEl.getBoundingClientRect();
+      let startSec = (e.clientX - rect.left) / pxPerSec();
+      startSec = arranger.snap(startSec);
+      const dur = takeDurations[selectedTake] || 2;
+      arranger.addClip(trackId, { takeId: selectedTake, startSec, durationSec: dur });
+      renderTracks();
+      e.preventDefault();
+      return;
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    drag.onMove(e.clientX);
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (d.onEnd) d.onEnd();
+  });
 }
 
 function wireToolbar(){
-  $('arPlay').onclick = () => arranger.play();
-  $('arStop').onclick = () => arranger.stop();
+  $('arPlay').onclick = () => {
+    if (arranger.isPlaying) return;
+    $('arPlay').textContent = '▶ Playing…';
+    arranger.play().catch(e => showError(e.message));
+  };
+  $('arStop').onclick = () => { arranger.stop(); };
+
+  $('arUndo').onclick = () => { if (arranger.undo()) renderTracks(); };
+  $('arRedo').onclick = () => { if (arranger.redo()) renderTracks(); };
+
   $('arAddTrack').onclick = () => { arranger.addTrack(); renderTracks(); };
 
   $('arExport').onclick = async () => {
     if (!arranger.tracks.some(t => t.clips.length)){ alert('Add clips first'); return; }
-    $('arExport').disabled = true;
-    $('arExport').textContent = '⏳ Rendering…';
+    const btn = $('arExport');
+    btn.disabled = true; btn.textContent = '⏳ Rendering…';
     try {
       const buffer = await arranger.renderWAV();
       const wav = window.OrriphaelExportPro
         ? window.OrriphaelExportPro.toWav(buffer, 24, true)
-        : OrriphaelMastering.Export.toWav(buffer, 24, true);
-      const url = URL.createObjectURL(wav);
-      const a = document.createElement('a');
-      a.href = url; a.download = `arrangement_${Date.now()}.wav`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
+        : OrriphaelArrangerV3.encodeWavBlob(buffer);
+      downloadBlob(wav, `arrangement_${Date.now()}.wav`);
     } catch(e){ showError(e.message); }
-    $('arExport').disabled = false;
-    $('arExport').textContent = '⬇ Export WAV';
+    btn.disabled = false; btn.textContent = '⬇ WAV';
+  };
+
+  $('arStems').onclick = async () => {
+    if (!arranger.tracks.some(t => t.clips.length)){ alert('Add clips first'); return; }
+    const btn = $('arStems');
+    btn.disabled = true; btn.textContent = '⏳ Rendering stems…';
+    try {
+      const stems = await arranger.renderStems();
+      for (const stem of stems){
+        if (!stem.buffer) continue;
+        const wav = window.OrriphaelExportPro
+          ? window.OrriphaelExportPro.toWav(stem.buffer, 24, true)
+          : OrriphaelArrangerV3.encodeWavBlob(stem.buffer);
+        downloadBlob(wav, `${safeName(stem.name)}_${Date.now()}.wav`);
+        await new Promise(r => setTimeout(r, 200));
+      }
+    } catch(e){ showError(e.message); }
+    btn.disabled = false; btn.textContent = '⬇ Stems';
   };
 
   $('arSave').onclick = () => {
     const blob = new Blob([arranger.serialize()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `arrangement_${Date.now()}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    downloadBlob(blob, `arrangement_${Date.now()}.json`);
   };
 
   $('arLoad').onchange = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    try {
-      await arranger.loadFromJSON(await f.text());
-      renderTracks();
-    } catch(err){ showError(err.message); }
+    const f = e.target.files[0]; if (!f) return;
+    try { await arranger.loadFromJSON(await f.text()); renderTracks(); }
+    catch(err){ showError(err.message); }
     e.target.value = '';
   };
 
   $('arClear').onclick = () => {
     if (!confirm('Clear all tracks?')) return;
     arranger.tracks = [];
-    ['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal'].forEach(n => arranger.addTrack(n));
+    arranger.addTracksBulk(['Drums', 'Bass', 'Strings', 'Lead', 'Pad', 'Vocal']);
     renderTracks();
   };
 
-  // Refresh library when take added
-  window.addEventListener('orriphael:take-added', loadLibrary);
+  $('arLoopEn').onchange = () => {
+    if ($('arLoopEn').checked){
+      arranger.setLoop(parseFloat($('arLoopStart').value), parseFloat($('arLoopEnd').value));
+    } else {
+      arranger.clearLoop();
+    }
+  };
+  $('arLoopStart').onchange = () => {
+    if ($('arLoopEn').checked) arranger.setLoop(parseFloat($('arLoopStart').value), parseFloat($('arLoopEnd').value));
+  };
+  $('arLoopEnd').onchange = () => {
+    if ($('arLoopEn').checked) arranger.setLoop(parseFloat($('arLoopStart').value), parseFloat($('arLoopEnd').value));
+  };
+
+  $('arSnap').onchange = () => arranger.setSnapEnabled($('arSnap').checked);
+  $('arGrid').onchange = () => { arranger.setGrid(parseFloat($('arGrid').value)); };
+  $('arZoom').oninput = () => { arranger.pixelsPerSec = parseInt($('arZoom').value); renderTracks(); };
 }
 
-if (document.readyState === 'loading'){
-  document.addEventListener('DOMContentLoaded', boot);
-} else boot();
+function wireKeyboard(){
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (arranger.isPlaying) arranger.stop(); else arranger.play().catch(() => {});
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){
+      e.preventDefault(); if (arranger.undo()) renderTracks();
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){
+      e.preventDefault(); if (arranger.redo()) renderTracks();
+    }
+    // Clip actions on selected
+    const sel = arranger.selection;
+    if (!sel.trackId) return;
+    if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey){
+      const copy = arranger.duplicateClip(sel.trackId, sel.clipIndex);
+      if (copy){ arranger.selection.clipIndex = sel.clipIndex + 1; renderTracks(); }
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace'){
+      arranger.removeClip(sel.trackId, sel.clipIndex);
+      arranger.selection = { trackId: null, clipIndex: null };
+      renderTracks();
+    }
+    if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey){
+      const track = arranger.tracks.find(t => t.id === sel.trackId);
+      const clip = track && track.clips[sel.clipIndex];
+      if (clip){
+        const pos = arranger.getPosition();
+        const at = Math.max(clip.startSec + 0.05, Math.min(clip.startSec + clip.durationSec - 0.05, pos));
+        const res = arranger.splitClip(sel.trackId, sel.clipIndex, at);
+        if (res) renderTracks();
+      }
+    }
+  });
+}
+
+function downloadBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function safeName(s){
+  return String(s || 'track').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
 })();
 </script>
 {% endblock %}

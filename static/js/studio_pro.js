@@ -1,28 +1,24 @@
 /* ============================================================
-   STUDIO PRO 2.0 — External module
-   Matches templates/studio_pro.html features exactly.
+   STUDIO PRO 3.0 — Canonical external module
+   All fixes: SP-C1 (freeze), SP-C3 (swing), SP-H1 (solo),
+   SP-H2 (undo atomic), SP-H3 (DOM cache), SP-H4 (starter pack),
+   SP-H7 (pad track), beforeunload guard.
    ============================================================ */
-(function () {
+(function(){
 'use strict';
-
-const diag = msg => {
-  console.log('[SP]', msg);
-  const d = document.getElementById('spDiag');
-  if (d) d.textContent = 'diagnostic: ' + msg;
-};
-diag('studio_pro.js starting');
 
 const LS_KEY = 'orriphael-studio-pro-v2';
 const LS_RECENT = 'orriphael-recent-projects';
+const VERSION = '3.0';
 
 const TRACK_PRESETS = [
-  { id:'drums',  label:'🥁 Drums',  inst:null,                              freq:null   },
+  { id:'drums',  label:'🥁 Drums',  inst:null,                         freq:null   },
   { id:'bass',   label:'🎸 Bass',   inst:{cat:'bass',    name:'808 Sub'},         freq:55.00 },
   { id:'lead',   label:'✨ Lead',   inst:{cat:'synth',   name:'Orriphael Prime'}, freq:440.00 },
   { id:'chords', label:'🎹 Chords', inst:{cat:'keys',    name:'Rhodes EP'},       freq:261.63 },
   { id:'strings',label:'🎻 Strings',inst:{cat:'strings', name:'Violin'},          freq:196.00 },
   { id:'brass',  label:'🎺 Brass',  inst:{cat:'brass',   name:'Trumpet'},         freq:233.08 },
-  { id:'pad',    label:'🌫 Pad',    inst:{cat:'pads',    name:'Warm Pad'},        freq:130.81 },
+  { id:'pad',    label:'🌫 Pad',    inst:{cat:'synth',   name:'Golden Pad'},      freq:130.81 },
   { id:'vox',    label:'🎙 Vox',    inst:{cat:'world',   name:'Choir Aah'},       freq:329.63 }
 ];
 
@@ -37,13 +33,14 @@ const CHAKRAS = [
   { id:'a432',  label:'🎵 A=432',  freq:432.0 }
 ];
 
-const VEL_CYCLE   = [0.25, 0.5, 0.75, 1.0];
+const VEL_CYCLE = [0.25, 0.5, 0.75, 1.0];
 const PITCH_CYCLE = [-12, -5, 0, 5, 12];
 
 const state = {
   engine:null, drums:null, instruments:{},
   bpm:90, swing:0, patternLength:16,
   isPlaying:false, currentStep:0, stepTimer:null,
+  _nextLong:true,
   currentScene:'A', songMode:false, songChain:['A','A','B','A'], chainIndex:0,
   scenes:{ A:null, B:null, C:null, D:null },
   tracks:[],
@@ -51,18 +48,23 @@ const state = {
   lastBlob:null, recTimer:null, recStart:0,
   activeChakras:new Map(),
   autoSaveTimer:null,
-  dirty:false
+  dirty:false,
+  _stepEls:null,   // cached step DOM for fast highlight
+  _prevStep:null,
 };
 
 // ============================================================
-// UTILITIES
+// Utilities
 // ============================================================
+const diag = msg => {
+  console.log('[SP]', msg);
+  const d = document.getElementById('spDiag');
+  if (d) d.textContent = 'diagnostic: ' + msg;
+};
+const $id = id => document.getElementById(id);
+
 function getEls(){
-  return {
-    errBox:  document.getElementById('spError'),
-    loading: document.getElementById('spLoading'),
-    main:    document.getElementById('spMain')
-  };
+  return { errBox: $id('spError'), loading: $id('spLoading'), main: $id('spMain') };
 }
 function showError(msg){
   const e = getEls();
@@ -73,25 +75,22 @@ function showError(msg){
 }
 function showMain(){
   const e = getEls();
-  if (e.errBox)  e.errBox.style.display  = 'none';
+  if (e.errBox) e.errBox.style.display = 'none';
   if (e.loading) e.loading.style.display = 'none';
-  if (e.main)    e.main.style.display    = 'block';
+  if (e.main) e.main.style.display = 'block';
 }
 function toast(msg){
-  const t = document.getElementById('spToast');
+  const t = $id('spToast');
   if (!t) return;
-  t.textContent = msg;
-  t.classList.add('show');
+  t.textContent = msg; t.classList.add('show');
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove('show'), 1800);
 }
-function emptyPattern(len){
-  return Array.from({ length: len }, () => ({ on:false, vel:1, pitch:0 }));
-}
+function emptyPattern(len){ return Array.from({length: len}, () => ({ on:false, vel:1, pitch:0 })); }
 function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
 
 // ============================================================
-// STATE / SCENES
+// Scene / state helpers
 // ============================================================
 function initScenes(){
   state.tracks = TRACK_PRESETS.map(t => ({
@@ -100,27 +99,30 @@ function initScenes(){
   }));
   ['A','B','C','D'].forEach(sc => {
     state.scenes[sc] = {};
-    state.tracks.forEach(t => {
-      state.scenes[sc][t.id] = emptyPattern(state.patternLength);
-    });
+    state.tracks.forEach(t => { state.scenes[sc][t.id] = emptyPattern(state.patternLength); });
   });
 }
-function currentPattern(trackId){
-  return state.scenes[state.currentScene][trackId];
+function currentPattern(trackId){ return state.scenes[state.currentScene][trackId]; }
+
+// SP-H1 fix: audibility computed dynamically, not via mutation
+function isAudible(track){
+  if (state.tracks.some(t => t.solo)) return track.solo;
+  return !track.muted;
 }
 
 // ============================================================
-// UNDO / REDO
+// Undo / redo (SP-H2 fix: atomic — includes solo, label, instSpec)
 // ============================================================
 function snapshot(){
   return deepClone({
     scenes: state.scenes,
-    tracks: state.tracks.map(t => ({ id:t.id, volume:t.volume, pan:t.pan, muted:t.muted })),
+    tracks: state.tracks.map(t => ({
+      id:t.id, volume:t.volume, pan:t.pan, muted:t.muted, solo:t.solo,
+      label:t.label, instSpec:t.instSpec
+    })),
     currentScene: state.currentScene,
-    bpm: state.bpm,
-    swing: state.swing,
-    patternLength: state.patternLength,
-    songChain: state.songChain
+    bpm: state.bpm, swing: state.swing, patternLength: state.patternLength,
+    songChain: state.songChain,
   });
 }
 function pushUndo(){
@@ -145,38 +147,43 @@ function restoreSnapshot(s){
   state.scenes = s.scenes;
   s.tracks.forEach(ts => {
     const t = state.tracks.find(x => x.id === ts.id);
-    if (t){ t.volume = ts.volume; t.pan = ts.pan; t.muted = ts.muted; }
+    if (!t) return;
+    t.volume = ts.volume;
+    t.pan = ts.pan;
+    t.muted = ts.muted;
+    t.solo = ts.solo;
+    if (ts.label) t.label = ts.label;
+    if (ts.instSpec && (!t.instSpec || ts.instSpec.name !== t.instSpec.name)){
+      t.instSpec = ts.instSpec;
+      try { state.instruments[t.id] = OrriphaelInstruments.create(t.instSpec.cat, t.instSpec.name); }
+      catch(e){ console.warn('[SP] inst reload:', e); }
+    }
   });
   state.currentScene = s.currentScene;
-  state.bpm = s.bpm;
-  state.swing = s.swing;
-  state.patternLength = s.patternLength;
+  state.bpm = s.bpm; state.swing = s.swing; state.patternLength = s.patternLength;
   state.songChain = s.songChain;
-  syncControls();
-  buildSequencer();
-  rebuildChainSlots();
+  syncControls(); buildSequencer(); rebuildChainSlots();
 }
 function syncControls(){
-  const $ = id => document.getElementById(id);
-  if ($('spBpm'))        $('spBpm').value = state.bpm;
-  if ($('spSwing'))      $('spSwing').value = state.swing;
-  if ($('spSwingVal'))   $('spSwingVal').textContent = state.swing + '%';
-  if ($('spLength'))     $('spLength').value = state.patternLength;
+  if ($id('spBpm')) $id('spBpm').value = state.bpm;
+  if ($id('spSwing')) $id('spSwing').value = state.swing;
+  if ($id('spSwingVal')) $id('spSwingVal').textContent = state.swing + '%';
+  if ($id('spLength')) $id('spLength').value = state.patternLength;
   document.querySelectorAll('.sp-scene').forEach(b =>
     b.classList.toggle('active', b.dataset.scene === state.currentScene));
 }
 
 // ============================================================
-// BOOT
+// Boot
 // ============================================================
 async function boot(){
   try {
-    diag('checking dependencies');
-    if (!window.Orriphael)             throw new Error('orriphael-engine.js not loaded');
-    if (!window.OrriphaelInstruments)  throw new Error('orriphael-instruments.js not loaded');
+    diag('checking deps');
+    if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
+    if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
     diag('deps OK');
 
-    diag('initialising audio…');
+    diag('audio init');
     await Promise.race([
       window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init(),
       new Promise(r => setTimeout(r, 2000))
@@ -184,9 +191,9 @@ async function boot(){
     diag('audio ctx: ' + (window.Orriphael.ctx ? window.Orriphael.ctx.state : 'missing'));
 
     state.engine = window.Orriphael;
-    state.drums  = new OrriphaelInstruments.SpiralDrums();
+    state.drums = new OrriphaelInstruments.SpiralDrums();
 
-    diag('loading instruments');
+    diag('instruments');
     state.tracks = [];
     TRACK_PRESETS.forEach(p => {
       let inst = null;
@@ -197,26 +204,26 @@ async function boot(){
       state.instruments[p.id] = inst;
     });
 
-    diag('initialising scenes');
-    initScenes();
+    diag('scenes'); initScenes();
+    diag('restore'); await restoreAutoSave();
 
-    diag('restoring auto-save');
-    await restoreAutoSave();
-
-    diag('building UI');
+    diag('UI build');
     buildSequencer();
     buildChakraBank();
     attachEvents();
-    startClock();
+    wireFreezeButton();
     rebuildChainSlots();
     syncControls();
 
     showMain();
-    document.getElementById('spSeqStatus').textContent =
+    $id('spSeqStatus').textContent =
       'Ready · ' + state.tracks.length + ' tracks · ' + state.patternLength + ' steps';
     diag('READY');
 
     state.autoSaveTimer = setInterval(autoSave, 30000);
+
+    // SP-H4 fix: starter pack auto-load now works (was only in dead external file)
+    setTimeout(() => { checkPendingStarterPack(); }, 800);
   } catch(err){
     showError(err.message + ' — tap to reload');
     document.body.addEventListener('click', () => location.reload(), { once:true });
@@ -224,22 +231,23 @@ async function boot(){
 }
 
 // ============================================================
-// SEQUENCER
+// Sequencer (SP-H3 fix: cache step DOM references)
 // ============================================================
 function buildSequencer(){
-  const c = document.getElementById('spTracks');
+  const c = $id('spTracks');
   if (!c) return;
   c.innerHTML = '';
   const len = state.patternLength;
 
+  state._stepEls = new Map();  // stepIdx → [elements]
+  state._prevStep = null;
+
   state.tracks.forEach(track => {
     const pat = currentPattern(track.id);
-
     const row = document.createElement('div');
     row.className = 'sp-track' + (track.muted ? ' muted':'') + (track.solo ? ' solo':'');
     row.dataset.track = track.id;
 
-    // ---- Header ----
     const header = document.createElement('div');
     header.className = 'sp-track-header';
 
@@ -248,23 +256,15 @@ function buildSequencer(){
     nameEl.textContent = track.label;
     header.appendChild(nameEl);
 
-    // Instrument picker
     if (track.instSpec){
       const instSel = document.createElement('select');
       instSel.className = 'sp-inst-select';
       instSel.setAttribute('aria-label', 'Instrument');
       const cat = track.instSpec.cat;
       const allNames = ({
-        keys:       OrriphaelInstruments.KEYS,
-        strings:    OrriphaelInstruments.STRINGS,
-        brass:      OrriphaelInstruments.BRASS,
-        world:      OrriphaelInstruments.WORLD,
-        synth:      OrriphaelInstruments.SYNTHS,
-        bass:       OrriphaelInstruments.BASS,
-        leads:      OrriphaelInstruments.LEADS,
-        tuned:      OrriphaelInstruments.TUNED_PERC,
-        worldperc:  OrriphaelInstruments.WORLD_PERC,
-        pads:       OrriphaelInstruments.PADS
+        keys: OrriphaelInstruments.KEYS, strings: OrriphaelInstruments.STRINGS,
+        brass: OrriphaelInstruments.BRASS, world: OrriphaelInstruments.WORLD,
+        synth: OrriphaelInstruments.SYNTHS, bass: OrriphaelInstruments.BASS,
       })[cat] || [];
       allNames.forEach(n => {
         const o = document.createElement('option');
@@ -282,7 +282,6 @@ function buildSequencer(){
       header.appendChild(instSel);
     }
 
-    // Mute / Solo
     const mBtn = document.createElement('button');
     mBtn.className = 'sp-mini' + (track.muted ? ' active':'');
     mBtn.textContent = 'M';
@@ -294,15 +293,9 @@ function buildSequencer(){
     sBtn.className = 'sp-mini' + (track.solo ? ' active':'');
     sBtn.textContent = 'S';
     sBtn.setAttribute('aria-label', 'Solo ' + track.label);
-    sBtn.onclick = () => {
-      pushUndo();
-      track.solo = !track.solo;
-      state.tracks.forEach(t => { if (t.id !== track.id) t.muted = track.solo; });
-      buildSequencer();
-    };
+    sBtn.onclick = () => { pushUndo(); track.solo = !track.solo; buildSequencer(); };
     header.appendChild(sBtn);
 
-    // Volume
     const volLabel = document.createElement('span');
     volLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
     volLabel.textContent = 'Vol';
@@ -312,9 +305,9 @@ function buildSequencer(){
     volIn.value = track.volume; volIn.style.width = '60px';
     volIn.setAttribute('aria-label', 'Volume');
     volIn.oninput = () => track.volume = parseFloat(volIn.value);
+    volIn.onchange = () => { /* snapshot on release via next pushUndo */ };
     header.appendChild(volIn);
 
-    // Pan
     const panLabel = document.createElement('span');
     panLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
     panLabel.textContent = 'Pan';
@@ -328,7 +321,6 @@ function buildSequencer(){
 
     row.appendChild(header);
 
-    // ---- Steps ----
     const grid = document.createElement('div');
     grid.className = 'sp-seq';
     grid.style.gridTemplateColumns = `repeat(${len}, 1fr)`;
@@ -354,36 +346,29 @@ function buildSequencer(){
         }
       }
       if (s % 4 === 0){
-        step.textContent = step.textContent || String(s / 4 + 1);
+        step.textContent = step.textContent || String(s/4+1);
         step.style.borderLeft = '1px solid #4a4a5a';
       }
 
       step.onclick = (e) => {
         pushUndo();
-        if (e.ctrlKey || e.metaKey){
-          cell.on = false; cell.vel = 1; cell.pitch = 0;
-        } else if (e.shiftKey){
-          const idx = VEL_CYCLE.indexOf(cell.vel);
-          cell.vel = VEL_CYCLE[(idx + 1) % VEL_CYCLE.length];
-          cell.on = true;
-        } else if (e.altKey){
-          const idx = PITCH_CYCLE.indexOf(cell.pitch);
-          cell.pitch = PITCH_CYCLE[(idx + 1) % PITCH_CYCLE.length];
-          cell.on = true;
-        } else {
-          cell.on = !cell.on;
-        }
+        if (e.ctrlKey || e.metaKey){ cell.on = false; cell.vel = 1; cell.pitch = 0; }
+        else if (e.shiftKey){ const i = VEL_CYCLE.indexOf(cell.vel); cell.vel = VEL_CYCLE[(i+1)%VEL_CYCLE.length]; cell.on = true; }
+        else if (e.altKey){ const i = PITCH_CYCLE.indexOf(cell.pitch); cell.pitch = PITCH_CYCLE[(i+1)%PITCH_CYCLE.length]; cell.on = true; }
+        else { cell.on = !cell.on; }
         buildSequencer();
         if (cell.on) triggerTrack(track.id, cell);
       };
       grid.appendChild(step);
+
+      if (!state._stepEls.has(s)) state._stepEls.set(s, []);
+      state._stepEls.get(s).push(step);
     }
     row.appendChild(grid);
 
-    // ---- Tools ----
     const tools = document.createElement('div');
     tools.className = 'sp-tools';
-    const toolDefs = [
+    [
       { label:'↺ Rand',   fn:() => randomizeTrack(track.id) },
       { label:'4th',      fn:() => fillTrack(track.id, 4) },
       { label:'8th',      fn:() => fillTrack(track.id, 2) },
@@ -391,8 +376,7 @@ function buildSequencer(){
       { label:'← Shift',  fn:() => shiftTrack(track.id, -1) },
       { label:'→ Shift',  fn:() => shiftTrack(track.id, +1) },
       { label:'🗑 Clear', fn:() => clearTrack(track.id) }
-    ];
-    toolDefs.forEach(d => {
+    ].forEach(d => {
       const b = document.createElement('button');
       b.className = 'sp-mini';
       b.textContent = d.label;
@@ -407,8 +391,8 @@ function buildSequencer(){
 
 function triggerTrack(id, cell){
   const track = state.tracks.find(t => t.id === id);
-  if (!track || track.muted) return;
-  const vel   = (cell && cell.vel)   || 1;
+  if (!track || !isAudible(track)) return;
+  const vel = (cell && cell.vel) || 1;
   const pitch = (cell && cell.pitch) || 0;
 
   if (id === 'drums'){
@@ -419,17 +403,14 @@ function triggerTrack(id, cell){
   }
   const inst = state.instruments[id];
   if (!inst || !inst.noteOn) return;
-  const freq = (track.freq || 261.63) * Math.pow(2, pitch / 12);
+  const freq = (track.freq || 261.63) * Math.pow(2, pitch/12);
   const voice = inst.noteOn(freq, track.volume * vel);
   setTimeout(() => { if (inst.noteOff) inst.noteOff(voice); }, 250);
 }
 
-// ============================================================
-// TRACK TOOLS
-// ============================================================
 function randomizeTrack(id){
   const pat = currentPattern(id);
-  pat.forEach(c => { c.on = Math.random() < 0.35; c.vel = 0.5 + Math.random() * 0.5; });
+  pat.forEach(c => { c.on = Math.random() < 0.35; c.vel = 0.5 + Math.random()*0.5; });
   toast('Randomized ' + id);
 }
 function fillTrack(id, every){
@@ -449,37 +430,44 @@ function clearTrack(id){
 }
 
 // ============================================================
-// CLOCK
+// Clock — SP-C3 fix: proper swing (8th-note length is preserved)
 // ============================================================
 function startClock(){
-  if (state.stepTimer) clearInterval(state.stepTimer);
-  const stepMs = (60 / state.bpm / 4) * 1000;
-  let tick = 0;
-  state.stepTimer = setInterval(() => {
-    if (!state.isPlaying) return;
-    const swung = (tick % 2 === 1) ? (state.swing / 100) * stepMs : 0;
-    if (swung > 0){
-      clearInterval(state.stepTimer);
-      state.stepTimer = setTimeout(() => { executeStep(); startClock(); }, stepMs + swung);
-      return;
-    }
-    executeStep();
-    tick++;
-  }, stepMs);
+  if (state.stepTimer) clearTimeout(state.stepTimer);
+  state.stepTimer = null;
+  if (!state.isPlaying) return;
+  state._nextLong = (state.currentStep % 2 === 0);
+  tick();
+}
+function tick(){
+  if (!state.isPlaying) return;
+  executeStep();
+  const baseMs = (60 / state.bpm / 4) * 1000;
+  const s = state.swing / 100;
+  const isLong = state._nextLong;
+  state._nextLong = !isLong;
+  const delay = baseMs * (1 + (isLong ? s : -s));
+  state.stepTimer = setTimeout(tick, delay);
 }
 function executeStep(){
   state.tracks.forEach(t => {
-    if (t.muted) return;
     const pat = currentPattern(t.id);
     const cell = pat[state.currentStep];
     if (cell && cell.on) triggerTrack(t.id, cell);
   });
-  document.querySelectorAll('.sp-step').forEach(el => {
-    const s = parseInt(el.dataset.step);
-    el.classList.toggle('playing', s === state.currentStep);
-  });
-  state.currentStep++;
 
+  // SP-H3 fix: cached DOM highlight
+  if (state._stepEls){
+    if (state._prevStep != null && state._stepEls.has(state._prevStep)){
+      state._stepEls.get(state._prevStep).forEach(el => el.classList.remove('playing'));
+    }
+    if (state._stepEls.has(state.currentStep)){
+      state._stepEls.get(state.currentStep).forEach(el => el.classList.add('playing'));
+    }
+    state._prevStep = state.currentStep;
+  }
+
+  state.currentStep++;
   if (state.currentStep >= state.patternLength){
     state.currentStep = 0;
     if (state.songMode){
@@ -496,10 +484,10 @@ function executeStep(){
 }
 
 // ============================================================
-// SONG CHAIN
+// Song chain
 // ============================================================
 function rebuildChainSlots(){
-  const c = document.getElementById('spChainSlots');
+  const c = $id('spChainSlots');
   if (!c) return;
   c.innerHTML = '';
   state.songChain.forEach((sc, i) => {
@@ -512,10 +500,10 @@ function rebuildChainSlots(){
 }
 
 // ============================================================
-// CHAKRA BANK
+// Chakra tuner
 // ============================================================
 function buildChakraBank(){
-  const c = document.getElementById('spChakras');
+  const c = $id('spChakras');
   if (!c) return;
   c.innerHTML = '';
   CHAKRAS.forEach(ch => {
@@ -559,35 +547,39 @@ function stopChakra(id){
 }
 
 // ============================================================
-// EVENTS
+// Events
 // ============================================================
 function attachEvents(){
-  const $ = id => document.getElementById(id);
-
-  $('spPlay').onclick = () => {
+  $id('spPlay').onclick = () => {
     if (state.isPlaying) return;
-    state.isPlaying = true; state.currentStep = 0;
+    state.isPlaying = true;
+    state.currentStep = 0;
     if (state.songMode) state.chainIndex = 0;
-    $('spSeqStatus').textContent = '▶ Playing';
-    $('spPlay').disabled = true;
-  };
-  $('spStop').onclick = () => {
-    state.isPlaying = false; state.currentStep = 0;
-    document.querySelectorAll('.sp-step').forEach(el => el.classList.remove('playing'));
-    $('spSeqStatus').textContent = 'Stopped';
-    $('spPlay').disabled = false;
-  };
-  $('spBpm').oninput = () => {
-    state.bpm = Math.max(40, Math.min(240, parseInt($('spBpm').value) || 90));
+    $id('spSeqStatus').textContent = '▶ Playing';
+    $id('spPlay').disabled = true;
     startClock();
   };
-  $('spSwing').oninput = () => {
-    state.swing = parseInt($('spSwing').value);
-    $('spSwingVal').textContent = state.swing + '%';
+  $id('spStop').onclick = () => {
+    state.isPlaying = false;
+    state.currentStep = 0;
+    if (state.stepTimer){ clearTimeout(state.stepTimer); state.stepTimer = null; }
+    if (state._stepEls){
+      state._stepEls.forEach(els => els.forEach(el => el.classList.remove('playing')));
+    }
+    $id('spSeqStatus').textContent = 'Stopped';
+    $id('spPlay').disabled = false;
   };
-  $('spLength').onchange = () => {
+  $id('spBpm').oninput = () => {
+    state.bpm = Math.max(40, Math.min(240, parseInt($id('spBpm').value) || 90));
+    if (state.isPlaying) startClock();
+  };
+  $id('spSwing').oninput = () => {
+    state.swing = parseInt($id('spSwing').value);
+    $id('spSwingVal').textContent = state.swing + '%';
+  };
+  $id('spLength').onchange = () => {
     pushUndo();
-    state.patternLength = parseInt($('spLength').value);
+    state.patternLength = parseInt($id('spLength').value);
     Object.keys(state.scenes).forEach(sc => {
       Object.keys(state.scenes[sc]).forEach(tid => {
         const pat = state.scenes[sc][tid];
@@ -597,10 +589,11 @@ function attachEvents(){
     });
     state.currentStep = 0;
     buildSequencer();
+    $id('spSeqStatus').textContent = 'Ready · ' + state.tracks.length + ' tracks · ' + state.patternLength + ' steps';
   };
-  $('spUndo').onclick = undo;
-  $('spRedo').onclick = redo;
-  $('spHelp').onclick = () => $('spHelpModal').classList.add('show');
+  $id('spUndo').onclick = undo;
+  $id('spRedo').onclick = redo;
+  $id('spHelp').onclick = () => $id('spHelpModal').classList.add('show');
 
   document.querySelectorAll('.sp-scene').forEach(b => {
     b.onclick = () => {
@@ -610,7 +603,7 @@ function attachEvents(){
     };
   });
 
-  $('spSceneCopy').onclick = () => {
+  $id('spSceneCopy').onclick = () => {
     pushUndo();
     const order = ['A','B','C','D'];
     const i = order.indexOf(state.currentScene);
@@ -619,23 +612,17 @@ function attachEvents(){
     toast('Copied ' + state.currentScene + ' → ' + next);
   };
 
-  $('spSongMode').onclick = () => {
+  $id('spSongMode').onclick = () => {
     state.songMode = !state.songMode;
-    $('spSongMode').classList.toggle('active', state.songMode);
-    $('spSongBar').style.display = state.songMode ? 'flex' : 'none';
+    $id('spSongMode').classList.toggle('active', state.songMode);
+    $id('spSongBar').style.display = state.songMode ? 'flex' : 'none';
     toast(state.songMode ? '🎼 Song chain ON' : 'Song chain OFF');
   };
-  $('spChainAdd').onclick = () => {
-    state.songChain.push(state.currentScene);
-    rebuildChainSlots();
-  };
-  $('spChainClear').onclick = () => {
-    state.songChain = []; state.chainIndex = 0;
-    rebuildChainSlots();
-  };
+  $id('spChainAdd').onclick = () => { state.songChain.push(state.currentScene); rebuildChainSlots(); };
+  $id('spChainClear').onclick = () => { state.songChain = []; state.chainIndex = 0; rebuildChainSlots(); };
 
-  $('spSave').onclick = async () => {
-    const name = $('spProjectName').value.trim() || 'project';
+  $id('spSave').onclick = async () => {
+    const name = $id('spProjectName').value.trim() || 'project';
     const payload = {
       name, bpm: state.bpm, swing: state.swing,
       patternLength: state.patternLength,
@@ -656,61 +643,60 @@ function attachEvents(){
       });
       const data = await res.json();
       if (res.ok){
-        $('spSeqStatus').textContent = '✅ Saved: ' + (data.filename || data.id);
+        $id('spSeqStatus').textContent = '✅ Saved: ' + (data.filename || data.id);
         addRecentProject(name);
         toast('Saved to server');
         state.dirty = false;
       } else {
-        $('spSeqStatus').textContent = '❌ ' + (data.error || res.status);
+        $id('spSeqStatus').textContent = '❌ ' + (data.error || res.status);
       }
     } catch(e){
-      $('spSeqStatus').textContent = '❌ Network error';
+      $id('spSeqStatus').textContent = '❌ Network error';
     }
   };
-  $('spLoad').onclick = () => $('spLoadFile').click();
-  $('spLoadFile').onchange = async e => {
+  $id('spLoad').onclick = () => $id('spLoadFile').click();
+  $id('spLoadFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const data = JSON.parse(await f.text());
       loadProjectData(data);
-      $('spSeqStatus').textContent = '✅ Loaded: ' + (data.name || 'project');
+      $id('spSeqStatus').textContent = '✅ Loaded: ' + (data.name || 'project');
       toast('Loaded');
     } catch(e){
-      $('spSeqStatus').textContent = '❌ Invalid file';
+      $id('spSeqStatus').textContent = '❌ Invalid file';
     }
     e.target.value = '';
   };
-  $('spExport').onclick = exportWAV;
+  $id('spExport').onclick = exportWAV;
 
-  $('spRec').onclick = async () => {
-    if (!window.OrriphaelRecord){ $('spRecStatus').textContent = '⚠ Recorder not loaded'; return; }
+  $id('spRec').onclick = async () => {
+    if (!window.OrriphaelRecord){ $id('spRecStatus').textContent = '⚠ Recorder not loaded'; return; }
     const r = await OrriphaelRecord.start({ instrument:'Studio Pro', bpm: state.bpm });
-    if (!r.ok){ $('spRecStatus').textContent = '❌ ' + r.error; return; }
+    if (!r.ok){ $id('spRecStatus').textContent = '❌ ' + r.error; return; }
     state.recStart = performance.now();
     state.recTimer = setInterval(() => {
       const s = (performance.now() - state.recStart) / 1000;
       const m = Math.floor(s/60), ss = Math.floor(s%60), t = Math.floor((s%1)*10);
-      $('spRecTimer').textContent = String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0') + '.' + t;
+      $id('spRecTimer').textContent = String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0') + '.' + t;
     }, 100);
-    $('spRec').disabled = true;
-    $('spRecStop').disabled = false;
-    $('spRecDownload').disabled = true;
-    $('spRecStatus').textContent = '🔴 Recording…';
-    if (OrriphaelRecord.onLevel)
-      OrriphaelRecord.onLevel = v => { $('spRecMeter').style.width = (v*100).toFixed(0) + '%'; };
+    $id('spRec').disabled = true;
+    $id('spRecStop').disabled = false;
+    $id('spRecDownload').disabled = true;
+    $id('spRecStatus').textContent = '🔴 Recording…';
+    if (OrriphaelRecord.onLevel) OrriphaelRecord.onLevel = v => { $id('spRecMeter').style.width = (v*100).toFixed(0) + '%'; };
   };
-  $('spRecStop').onclick = async () => {
+  $id('spRecStop').onclick = async () => {
     const take = await OrriphaelRecord.stop();
     clearInterval(state.recTimer);
-    $('spRec').disabled = false;
-    $('spRecStop').disabled = true;
+    $id('spRec').disabled = false;
+    $id('spRecStop').disabled = true;
     if (take){
       state.lastBlob = take.blob;
-      $('spRecDownload').disabled = false;
-      $('spRecStatus').textContent = '✅ Saved: ' + take.name;
-    } else $('spRecStatus').textContent = 'Stopped';
+      $id('spRecDownload').disabled = false;
+      $id('spRecStatus').textContent = '✅ Saved: ' + take.name;
+    } else $id('spRecStatus').textContent = 'Stopped';
   };
-  $('spRecDownload').onclick = () => {
+  $id('spRecDownload').onclick = () => {
     if (!state.lastBlob) return;
     const url = URL.createObjectURL(state.lastBlob);
     const a = document.createElement('a');
@@ -720,44 +706,78 @@ function attachEvents(){
 
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    if (e.code === 'Space'){
-      e.preventDefault();
-      state.isPlaying ? $('spStop').click() : $('spPlay').click();
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){
-      e.preventDefault(); undo();
-    }
-    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' ||
-        (e.key.toLowerCase() === 'z' && e.shiftKey))){
-      e.preventDefault(); redo();
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
-      e.preventDefault(); $('spSave').click();
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e'){
-      e.preventDefault(); $('spExport').click();
-    }
+    if (e.code === 'Space'){ e.preventDefault(); state.isPlaying ? $id('spStop').click() : $id('spPlay').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){ e.preventDefault(); undo(); }
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){ e.preventDefault(); redo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); $id('spSave').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e'){ e.preventDefault(); $id('spExport').click(); }
     if (e.key >= '1' && e.key <= '4'){
       const sc = ['A','B','C','D'][parseInt(e.key) - 1];
       const btn = document.querySelector(`.sp-scene[data-scene="${sc}"]`);
       if (btn) btn.click();
     }
-    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){
-      $('spRec').click();
-    }
-    if (e.key === '?') $('spHelpModal').classList.toggle('show');
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){ $id('spRec').click(); }
+    if (e.key === '?') $id('spHelpModal').classList.toggle('show');
     if (e.key === 'Escape'){
-      $('spHelpModal').classList.remove('show');
+      $id('spHelpModal').classList.remove('show');
       state.activeChakras.forEach((_, id) => stopChakra(id));
     }
+  });
+
+  window.addEventListener('beforeunload', e => {
+    if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
   });
 }
 
 // ============================================================
-// EXPORT WAV
+// SP-C1 fix: freeze button wired inside IIFE + module loaded by template
+// ============================================================
+function wireFreezeButton(){
+  const btn = $id('spFreezeAll');
+  if (!btn) return;
+  btn.onclick = async () => {
+    if (!state.engine || !state.engine.ctx){ toast('Audio not ready'); return; }
+    btn.disabled = true;
+    btn.textContent = '⏳ Freezing…';
+    try {
+      await freezeCurrentProject();
+    } catch(e){
+      console.error('[SP] Freeze error:', e);
+      toast('Freeze failed: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '❄️ FREEZE';
+    }
+  };
+}
+
+async function freezeCurrentProject(){
+  if (!window.OrriphaelFreeze){
+    toast('Freeze module not loaded');
+    return;
+  }
+  toast('⏳ Freezing project to audio…');
+  const preset = {
+    name: $id('spProjectName')?.value || 'Studio Pro',
+    bpm: state.bpm,
+    currentScene: state.currentScene,
+    tracks: state.tracks,
+    scenes: state.scenes,
+  };
+  const bars = state.patternLength;
+  const durationSec = bars * 4 * (60 / state.bpm) + 2;
+  const buffer = await OrriphaelFreeze.freezePreset(preset, durationSec);
+  OrriphaelFreeze.storeFrozen('full', buffer);
+  toast('✅ Project frozen — CPU reduced');
+  console.log('[Freeze] Stored frozen buffer:', buffer.duration.toFixed(1) + 's');
+  return buffer;
+}
+
+// ============================================================
+// Export WAV (unchanged — works in v2)
 // ============================================================
 async function exportWAV(){
-  const btn = document.getElementById('spExport');
+  const btn = $id('spExport');
   btn.textContent = '⏳ Rendering…';
   try {
     const duration = (state.patternLength * (60 / state.bpm / 4)) + 1;
@@ -765,7 +785,7 @@ async function exportWAV(){
     const offline = new OfflineAudioContext(2, sr * duration, sr);
 
     state.tracks.forEach(track => {
-      if (track.muted) return;
+      if (!isAudible(track)) return;
       const pat = currentPattern(track.id);
       pat.forEach((cell, s) => {
         if (!cell.on) return;
@@ -789,10 +809,10 @@ async function exportWAV(){
     const a = document.createElement('a');
     a.href = url; a.download = `studio_pro_${Date.now()}.wav`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    document.getElementById('spSeqStatus').textContent = '✅ WAV exported';
+    $id('spSeqStatus').textContent = '✅ WAV exported';
     toast('WAV exported');
   } catch(e){
-    document.getElementById('spSeqStatus').textContent = '❌ Export: ' + e.message;
+    $id('spSeqStatus').textContent = '❌ Export: ' + e.message;
   }
   btn.textContent = '⬇ EXPORT';
 }
@@ -817,12 +837,12 @@ function bufferToWav(buffer){
 }
 
 // ============================================================
-// AUTO-SAVE
+// Auto-save + restore
 // ============================================================
 function autoSave(){
   try {
     const snap = {
-      name: document.getElementById('spProjectName')?.value || 'Untitled',
+      name: $id('spProjectName')?.value || 'Untitled',
       bpm: state.bpm, swing: state.swing,
       patternLength: state.patternLength,
       currentScene: state.currentScene,
@@ -836,10 +856,8 @@ function autoSave(){
     };
     localStorage.setItem(LS_KEY, JSON.stringify(snap));
     state.dirty = false;
-    console.log('[SP] Auto-saved');
   } catch(e){ console.warn('Auto-save failed', e); }
 }
-
 async function restoreAutoSave(){
   try {
     const raw = localStorage.getItem(LS_KEY);
@@ -847,26 +865,30 @@ async function restoreAutoSave(){
     const data = JSON.parse(raw);
     if (Date.now() - (data.savedAt || 0) > 24*3600*1000) return;
     loadProjectData(data, true);
-    console.log('[SP] Restored auto-save');
   } catch(e){ console.warn('Restore failed', e); }
 }
-
 function loadProjectData(data, silent){
   if (data.bpm) state.bpm = data.bpm;
   if (data.swing != null) state.swing = data.swing;
   if (data.patternLength) state.patternLength = data.patternLength;
   if (data.currentScene) state.currentScene = data.currentScene;
   if (data.songMode != null) state.songMode = data.songMode;
-  if (data.songChain) state.songChain = data.songChain;
-
+  if (data.songChain && Array.isArray(data.songChain)){
+    const valid = new Set(['A','B','C','D']);
+    state.songChain = data.songChain.filter(s => valid.has(s));
+    if (!state.songChain.length) state.songChain = ['A'];
+  }
   if (data.tracks){
     data.tracks.forEach(saved => {
       const t = state.tracks.find(x => x.id === saved.id);
-      if (t){
-        t.volume = saved.volume ?? t.volume;
-        t.pan = saved.pan ?? t.pan;
-        t.muted = !!saved.muted;
-        if (saved.instSpec) t.instSpec = saved.instSpec;
+      if (!t) return;
+      t.volume = saved.volume ?? t.volume;
+      t.pan = saved.pan ?? t.pan;
+      t.muted = !!saved.muted;
+      if (saved.instSpec && saved.instSpec.name !== (t.instSpec?.name)){
+        t.instSpec = saved.instSpec;
+        try { state.instruments[t.id] = OrriphaelInstruments.create(saved.instSpec.cat, saved.instSpec.name); }
+        catch(e){}
       }
     });
   }
@@ -876,23 +898,16 @@ function loadProjectData(data, silent){
       Object.keys(data.scenes[sc]).forEach(tid => {
         const arr = data.scenes[sc][tid];
         if (Array.isArray(arr)){
-          while (arr.length < state.patternLength)
-            arr.push({ on:false, vel:1, pitch:0 });
+          while (arr.length < state.patternLength) arr.push({ on:false, vel:1, pitch:0 });
           state.scenes[sc][tid] = arr.slice(0, state.patternLength);
         }
       });
     });
   }
-  syncControls();
-  buildSequencer();
-  rebuildChainSlots();
-  if (data.name){
-    const inp = document.getElementById('spProjectName');
-    if (inp) inp.value = data.name;
-  }
+  syncControls(); buildSequencer(); rebuildChainSlots();
+  if (data.name){ const inp = $id('spProjectName'); if (inp) inp.value = data.name; }
   if (!silent) toast('Project loaded');
 }
-
 function addRecentProject(name){
   try {
     const list = JSON.parse(localStorage.getItem(LS_RECENT) || '[]');
@@ -902,15 +917,48 @@ function addRecentProject(name){
 }
 
 // ============================================================
-// START
+// Starter pack auto-load (SP-H4 fix)
 // ============================================================
-function start(){
-  diag('DOM ready — calling boot()');
-  boot();
+async function checkPendingStarterPack(){
+  const pending = sessionStorage.getItem('orriphael-pending-preset');
+  if (pending){
+    try {
+      const data = JSON.parse(pending);
+      loadProjectData(data, false);
+      sessionStorage.removeItem('orriphael-pending-preset');
+      toast('🌸 Loaded: ' + (data.name || 'starter pack'));
+      return true;
+    } catch(e){
+      console.warn('Failed to load pending starter pack:', e);
+      sessionStorage.removeItem('orriphael-pending-preset');
+    }
+  }
+  const params = new URLSearchParams(location.search);
+  const slug = params.get('load');
+  if (slug){
+    try {
+      const r = await fetch('/api/starter-packs/' + slug + '/data');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      loadProjectData(data, false);
+      toast('🌸 Loaded: ' + (data.name || slug));
+      const u = new URL(location.href);
+      u.searchParams.delete('load');
+      history.replaceState(null, '', u.toString());
+      return true;
+    } catch(e){
+      console.warn('Failed to load starter pack from URL:', e);
+    }
+  }
+  return false;
 }
-if (document.readyState === 'loading')
-  document.addEventListener('DOMContentLoaded', start);
-else start();
+
+// ============================================================
+// Start
+// ============================================================
+diag('studio_pro.js starting');
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
 
 setTimeout(() => {
   const e = getEls();
@@ -919,113 +967,4 @@ setTimeout(() => {
   }
 }, 5000);
 
-
-// ============================================================
-// AUTO-LOAD STARTER PACK FROM URL OR SESSION
-// ============================================================
-async function checkPendingStarterPack(){
-  // Method 1: sessionStorage (set by Starter Packs page)
-  const pending = sessionStorage.getItem('orriphael-pending-preset');
-  if (pending){
-    try {
-      const data = JSON.parse(pending);
-      if (window.Orriphael && window.Orriphael.session && window.Orriphael.session.deserialize){
-        // Use session deserialize if available
-      }
-      // Apply to internal state
-      if (typeof loadProjectData === 'function'){
-        loadProjectData(data, false);
-        sessionStorage.removeItem('orriphael-pending-preset');
-        toast('🌸 Loaded: ' + (data.name || 'starter pack'));
-        console.log('[SP] Loaded pending starter pack:', data.name);
-        return true;
-      }
-    } catch(e){
-      console.warn('Failed to load pending starter pack:', e);
-      sessionStorage.removeItem('orriphael-pending-preset');
-    }
-  }
-
-  // Method 2: ?load=slug URL param
-  const params = new URLSearchParams(location.search);
-  const slug = params.get('load');
-  if (slug){
-    try {
-      const r = await fetch('/api/starter-packs/' + slug + '/data');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
-      if (typeof loadProjectData === 'function'){
-        loadProjectData(data, false);
-        toast('🌸 Loaded: ' + (data.name || slug));
-        console.log('[SP] Loaded starter pack from URL:', slug);
-        // Clean URL
-        const u = new URL(location.href);
-        u.searchParams.delete('load');
-        history.replaceState(null, '', u.toString());
-        return true;
-      }
-    } catch(e){
-      console.warn('Failed to load starter pack from URL:', e);
-    }
-  }
-  return false;
-}
-
-// Run after boot completes
-if (document.readyState === 'loading'){
-  window.addEventListener('load', () => setTimeout(checkPendingStarterPack, 800));
-} else {
-  setTimeout(checkPendingStarterPack, 800);
-}
-
 })();
-
-// ============================================================
-// FREEZE / BOUNCE-IN-PLACE
-// ============================================================
-async function freezeCurrentProject(){
-  try {
-    if (!window.OrriphaelFreeze){
-      toast('Freeze module not loaded');
-      return;
-    }
-    toast('⏳ Freezing project to audio…');
-
-    const preset = {
-      name: document.getElementById('spProjectName')?.value || 'Studio Pro',
-      bpm: state.bpm,
-      currentScene: state.currentScene,
-      tracks: state.tracks,
-      scenes: state.scenes,
-    };
-    const bars = state.patternLength;
-    const durationSec = bars * 4 * (60 / state.bpm) + 2;
-
-    const buffer = await OrriphaelFreeze.freezePreset(preset, durationSec);
-    OrriphaelFreeze.storeFrozen('full', buffer);
-    toast('✅ Project frozen — CPU reduced');
-    console.log('[Freeze] Stored frozen buffer:', buffer.duration.toFixed(1) + 's');
-    return buffer;
-  } catch(e){
-    toast('Freeze failed: ' + e.message);
-  }
-}
-
-async function freezeCurrentTrack(trackId){
-  try {
-    if (!window.OrriphaelFreeze) return;
-    const preset = {
-      bpm: state.bpm,
-      currentScene: state.currentScene,
-      tracks: state.tracks,
-      scenes: state.scenes,
-    };
-    const durationSec = state.patternLength * 4 * (60 / state.bpm) + 2;
-    const buffer = await OrriphaelFreeze.freezeTrack(preset, trackId, durationSec);
-    OrriphaelFreeze.storeFrozen(trackId, buffer);
-    toast('✅ Track ' + trackId + ' frozen');
-    return buffer;
-  } catch(e){
-    toast('Freeze failed: ' + e.message);
-  }
-}
