@@ -260,7 +260,7 @@ def harmonizer(): return render_template('harmonizer.html', title="Harmonizer")
 def harmonizer_fx(): return render_template('harmonizer-fx.html', title="Harmonizer FX")
 
 @app.route('/instrumentals')
-def instrumentals(): return render_template('instrumentals.html', title="Instrumentals")
+def instrumentals(): return render_template('instrumentals.html', title="Instrumental Pads V2")
 
 @app.route('/recorder')
 def recorder(): return render_template('recorder.html', title="Recorder")
@@ -269,7 +269,7 @@ def recorder(): return render_template('recorder.html', title="Recorder")
 def orriphael_mixer(): return render_template('orriphael-mixer.html', title="Mixer 4.0")
 
 @app.route('/orriphael-fx')
-def orriphael_fx(): return render_template('orriphael-fx.html', title="FX Rack")
+def orriphael_fx(): return render_template('orriphael-fx.html', title="FX Rack V2")
 
 @app.route('/orriphael-lab')
 def orriphael_lab():
