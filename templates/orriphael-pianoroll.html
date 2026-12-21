@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block head %}
-<title>Orriphael · Piano Roll</title>
+<title>Orriphael · Piano Roll V2</title>
 <style>
 .pr-wrap{max-width:1400px;margin:0 auto;padding:12px}
 .pr-hero{text-align:center;padding:10px 0}
@@ -10,25 +10,29 @@
   padding:10px 14px;border-radius:10px;margin:10px 0;font-family:monospace;font-size:.78rem}
 .pr-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
   background:#14141e;border:1px solid #2a2a3a;border-radius:12px;
-  padding:10px 14px;margin:10px 0}
-.pr-btn{padding:8px 14px;border-radius:20px;background:#1e1e2c;
+  padding:8px 12px;margin:8px 0}
+.pr-toolbar .sep{width:1px;height:24px;background:#2a2a3a;margin:0 4px}
+.pr-btn{padding:6px 12px;border-radius:18px;background:#1e1e2c;
   border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
-  transition:.15s;font-size:.78rem;min-height:36px;
+  transition:.15s;font-size:.75rem;min-height:32px;
   display:inline-flex;align-items:center;gap:5px}
 .pr-btn:hover{border-color:var(--gold);color:var(--gold)}
 .pr-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
   color:#0a0a0a;border:none;font-weight:700}
 .pr-btn:disabled{opacity:.4;cursor:not-allowed}
+.pr-btn.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.pr-btn.icon{padding:6px 10px;min-width:32px;justify-content:center}
 .pr-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
-  border-radius:6px;padding:6px 10px;font-size:.78rem}
+  border-radius:6px;padding:5px 9px;font-size:.76rem}
 .pr-input{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
-  border-radius:6px;padding:6px 10px;font-size:.78rem;width:70px}
+  border-radius:6px;padding:5px 9px;font-size:.76rem;width:64px}
+.pr-label{color:#8a8478;font-size:.72rem;display:flex;align-items:center;gap:4px}
 .pr-canvas-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;
   border:1px solid #2a2a3a;background:#0a0a12}
 #prCanvas{display:block;width:100%;cursor:crosshair}
 .pr-status{color:#8a8478;text-align:center;font-family:monospace;
   font-size:.75rem;margin-top:10px;min-height:20px}
-.pr-help{color:#666;font-size:.7rem;text-align:center;margin-top:6px;line-height:1.6}
+.pr-help{color:#666;font-size:.7rem;text-align:center;margin-top:6px;line-height:1.7}
 .pr-help code{background:#14141e;padding:1px 6px;border-radius:4px;color:#ffd966}
 </style>
 {% endblock %}
@@ -36,8 +40,8 @@
 {% block content %}
 <div class="pr-wrap">
   <div class="pr-hero">
-    <h1>🎼 Piano Roll</h1>
-    <p>Click to add · drag to move · right-click to delete · Ctrl+Z to undo</p>
+    <h1>🎼 Piano Roll V2</h1>
+    <p>Click to add · drag to move · right-click to delete · engine-synced playback</p>
   </div>
 
   <div id="prError" class="pr-error" style="display:none;"></div>
@@ -59,29 +63,44 @@
       <option value="bass:808 Sub">808 Sub</option>
     </select>
 
-    <label style="color:#8a8478;font-size:.72rem;">Bars
+    <label class="pr-label">Bars
       <input type="number" class="pr-input" id="prBars" value="8" min="1" max="64">
     </label>
 
-    <label style="color:#8a8478;font-size:.72rem;">Snap
-      <select class="pr-select" id="prSnap" style="padding:4px 6px;">
-        <option value="1">1/32</option>
-        <option value="2">1/16</option>
-        <option value="4" selected>1/8</option>
-        <option value="8">1/4</option>
-        <option value="16">1/2</option>
+    <label class="pr-label">Snap
+      <select class="pr-select" id="prSnap">
+        <option value="1">1/16</option>
+        <option value="2" selected>1/8</option>
+        <option value="4">1/4</option>
+        <option value="8">1/2</option>
+        <option value="16">1 bar</option>
       </select>
     </label>
 
     <button class="pr-btn gold" id="prPlay">▶ Play</button>
     <button class="pr-btn" id="prStop">⏹ Stop</button>
-    <button class="pr-btn" id="prClear">🗑 Clear</button>
-    <button class="pr-btn" id="prUndo">↶ Undo</button>
-    <button class="pr-btn" id="prRedo">↷ Redo</button>
-    <button class="pr-btn" id="prImport">📥 Import MIDI</button>
-    <button class="pr-btn" id="prExport">📤 Export SMF</button>
-    <button class="pr-btn" id="prSaveToScene">💾 Save to Scene</button>
+    <button class="pr-btn icon" id="prMetro" title="Metronome">🕰</button>
+    <span class="sep"></span>
+    <button class="pr-btn icon" id="prUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="pr-btn icon" id="prRedo" title="Redo (Ctrl+Y)">↷</button>
+    <span class="sep"></span>
+    <button class="pr-btn" id="prCopy" title="Ctrl+C">📋 Copy</button>
+    <button class="pr-btn" id="prPaste" title="Ctrl+V">📋 Paste</button>
+    <button class="pr-btn" id="prDup" title="Ctrl+D">⧉ Dup</button>
+    <button class="pr-btn" id="prQuant" title="Ctrl+Q">⊞ Quantize</button>
+    <span class="sep"></span>
+    <button class="pr-btn icon" id="prZoomOut" title="Zoom out">−</button>
+    <button class="pr-btn icon" id="prZoomIn" title="Zoom in">+</button>
+    <span class="sep"></span>
+    <button class="pr-btn" id="prImport">📥 SMF</button>
+    <button class="pr-btn" id="prExport">📤 SMF</button>
+    <button class="pr-btn" id="prExportWav">⬇ WAV</button>
+    <button class="pr-btn" id="prExportJson">💾 JSON</button>
+    <button class="pr-btn" id="prImportJson">📂 JSON</button>
+    <button class="pr-btn" id="prSaveToScene">💾→Scene</button>
+    <button class="pr-btn" id="prClear" style="color:#ff5a5a;">🗑 Clear</button>
     <input type="file" id="prFile" accept=".mid,.midi" style="display:none;">
+    <input type="file" id="prJsonFile" accept=".json" style="display:none;">
   </div>
 
   <div class="pr-canvas-wrap">
@@ -92,14 +111,17 @@
   <div class="pr-help">
     <code>Click</code> add · <code>Drag</code> move · <code>Right-click</code> delete ·
     <code>Ctrl+drag</code> select · <code>Wheel</code> scroll ·
-    <code>Ctrl+Wheel</code> zoom · <code>Space</code> play
+    <code>Ctrl+Wheel</code> zoom · <code>Space</code> play ·
+    <code>Ctrl+C/V/D/Q</code> copy/paste/dup/quantize
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/orriphael-pianoroll.js') }}"></script>
 <script src="{{ url_for('static', filename='js/orriphael-midi-import.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-midi.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-export-pro.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-pianoroll-v2.js') }}"></script>
 <script>
 (function(){
 'use strict';
@@ -111,20 +133,18 @@ let instrument = null;
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('Engine not loaded');
-    if (!window.OrriphaelPianoRoll) throw new Error('Piano Roll not loaded');
+    if (!window.OrriphaelPianoRollV2) throw new Error('Piano Roll V2 not loaded');
 
     await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
     engine = window.Orriphael;
 
     const cv = $('prCanvas');
-    // Set proper size
     const rect = cv.parentElement.getBoundingClientRect();
     cv.width = rect.width;
     cv.height = 500;
 
-    roll = new OrriphaelPianoRoll(cv, { bars: 8 });
+    roll = new OrriphaelPianoRollV2(cv, { bars: 8 });
     loadInstrument();
-
     wireUI();
     $('prStatus').textContent = 'Ready · click grid to add notes';
   } catch(e){
@@ -156,26 +176,40 @@ function wireUI(){
 
   $('prBars').oninput = () => {
     const bars = parseInt($('prBars').value) || 8;
-    if (roll){
-      roll.bars = bars;
-      roll.render();
-    }
+    if (roll){ roll.bars = bars; roll.render(); }
   };
 
   $('prSnap').onchange = () => {
     if (roll) roll.snap = parseInt($('prSnap').value);
   };
 
-  $('prPlay').onclick = () => roll.play();
-  $('prStop').onclick = () => roll.stop();
-  $('prClear').onclick = () => {
-    if (confirm('Clear all notes?')) roll.clear();
+  $('prPlay').onclick = () => {
+    try { roll.play(); $('prStatus').textContent = '▶ Playing'; }
+    catch(e){ showError(e.message); }
   };
+  $('prStop').onclick = () => { roll.stop(); $('prStatus').textContent = 'Stopped'; };
+
+  $('prMetro').onclick = () => {
+    engine.metronome = !engine.metronome;
+    $('prMetro').classList.toggle('active', engine.metronome);
+  };
+
   $('prUndo').onclick = () => roll.undo();
   $('prRedo').onclick = () => roll.redo();
 
-  $('prImport').onclick = () => $('prFile').click();
+  $('prCopy').onclick = () => { roll._copyToClipboard(); $('prStatus').textContent = '📋 Copied'; };
+  $('prPaste').onclick = () => { roll._pasteFromClipboard(); $('prStatus').textContent = '📋 Pasted'; };
+  $('prDup').onclick = () => { roll._duplicateSelected(); $('prStatus').textContent = '⧉ Duplicated'; };
+  $('prQuant').onclick = () => { roll._quantizeSelected(); $('prStatus').textContent = '⊞ Quantized'; };
 
+  $('prZoomIn').onclick = () => roll.setZoom(roll.zoom * 1.2);
+  $('prZoomOut').onclick = () => roll.setZoom(roll.zoom / 1.2);
+
+  $('prClear').onclick = () => {
+    if (confirm('Clear all notes?')) roll.clear();
+  };
+
+  $('prImport').onclick = () => $('prFile').click();
   $('prFile').onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -183,7 +217,11 @@ function wireUI(){
       $('prStatus').textContent = '⏳ Parsing MIDI…';
       const parsed = await OrriphaelMIDIImport.parseMidiFile(file);
       roll.importNotes(parsed.notes);
-      $('prStatus').textContent = `✅ Imported ${parsed.notes.length} notes · ${parsed.tempoBPM.toFixed(1)} BPM`;
+      const engineBpm = engine.bpm;
+      const tempoMsg = Math.abs(parsed.tempoBPM - engineBpm) > 1
+        ? ` (file is ${parsed.tempoBPM.toFixed(0)} BPM, engine is ${engineBpm})`
+        : '';
+      $('prStatus').textContent = `✅ Imported ${parsed.notes.length} notes · ${parsed.tempoBPM.toFixed(1)} BPM${tempoMsg}`;
     } catch(err){
       showError('Import failed: ' + err.message);
     }
@@ -192,37 +230,68 @@ function wireUI(){
 
   $('prExport').onclick = () => {
     const notes = roll.exportNotes();
-    if (!notes.length){
-      $('prStatus').textContent = '⚠ No notes to export';
-      return;
-    }
-    // Convert to SMF
+    if (!notes.length){ $('prStatus').textContent = '⚠ No notes to export'; return; }
     const smfNotes = notes.map(n => ({
       midi: n.midi,
       startSec: n.start * (60 / (engine.bpm * 4)),
       durationSec: n.duration * (60 / (engine.bpm * 4)),
       velocity: n.velocity,
     }));
-    OrriphaelMIDI.exportSMF(smfNotes, engine.bpm, 'pianoroll_export.mid');
-    $('prStatus').textContent = '✅ Exported to SMF';
+    try {
+      OrriphaelMIDI.exportSMF(smfNotes, engine.bpm, 'pianoroll_export.mid');
+      $('prStatus').textContent = '✅ Exported to SMF';
+    } catch(err){
+      showError('Export failed: ' + err.message);
+    }
+  };
+
+  $('prExportWav').onclick = async () => {
+    if (!roll.notes.length){ $('prStatus').textContent = '⚠ No notes'; return; }
+    $('prExportWav').disabled = true;
+    $('prExportWav').textContent = '⏳ Rendering…';
+    try {
+      const blob = await roll.exportWAV();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `pianoroll_${Date.now()}.wav`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      $('prStatus').textContent = '✅ WAV exported';
+    } catch(e){ showError(e.message); }
+    $('prExportWav').disabled = false;
+    $('prExportWav').textContent = '⬇ WAV';
+  };
+
+  $('prExportJson').onclick = () => {
+    const blob = new Blob([roll.exportJSON()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `pianoroll_${Date.now()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $('prStatus').textContent = '✅ JSON exported';
+  };
+
+  $('prImportJson').onclick = () => $('prJsonFile').click();
+  $('prJsonFile').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      roll.importJSON(await file.text());
+      $('prStatus').textContent = '✅ JSON loaded';
+    } catch(err){
+      showError('JSON import failed: ' + err.message);
+    }
+    e.target.value = '';
   };
 
   $('prSaveToScene').onclick = async () => {
     const notes = roll.exportNotes();
-    if (!notes.length){
-      $('prStatus').textContent = '⚠ No notes';
-      return;
-    }
-    // Save as project
+    if (!notes.length){ $('prStatus').textContent = '⚠ No notes'; return; }
     try {
       const preset = {
         name: 'Piano Roll ' + new Date().toLocaleTimeString(),
-        bpm: engine.bpm,
-        swing: 0,
+        bpm: engine.bpm, swing: 0,
         patternLength: roll.totalSteps,
-        currentScene: 'A',
-        songMode: false,
-        songChain: ['A'],
+        currentScene: 'A', songMode: false, songChain: ['A'],
         tracks: [{
           id: 'lead', label: 'Piano Roll Melody', instSpec: null,
           freq: 523.25, volume: 0.8, pan: 0, muted: false,
@@ -230,9 +299,7 @@ function wireUI(){
         scenes: {
           A: {
             lead: notes.map(n => ({
-              on: true,
-              vel: n.velocity,
-              pitch: n.midi - 72,   // Relative to C5
+              on: true, vel: n.velocity, pitch: n.midi - 72,
             })),
           },
         },
@@ -240,8 +307,7 @@ function wireUI(){
         version: '2.0',
       };
       const res = await fetch('/api/save-project', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(preset),
       });
       if (res.ok){
@@ -256,9 +322,8 @@ function wireUI(){
   };
 }
 
-if (document.readyState === 'loading'){
-  document.addEventListener('DOMContentLoaded', boot);
-} else boot();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
 })();
 </script>
 {% endblock %}
