@@ -1,109 +1,515 @@
 {% extends "base.html" %}
-{% block content %}
-<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🎚️ Mixer 3.0</h2>
-<div id="mxError" style="display:none;background:#2a1010;border:1px solid #ff5a5a;
-  color:#ffaaaa;padding:12px 16px;border-radius:12px;margin:12px 0;
-  font-family:monospace;font-size:.8rem;"></div>
-<div id="mxLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+{% block head %}
+<title>Orriphael · Mixer 4.0</title>
+<style>
+.mx-wrap{max-width:1900px;margin:0 auto;padding:14px}
+.mx-hero{text-align:center;padding:10px 0}
+.mx-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px;font-size:1.5rem}
+.mx-hero p{color:#a09a8c;margin:0;font-size:.85rem}
+.mx-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.mx-loading{text-align:center;padding:40px;color:#8a8478}
+.mx-transport{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:10px 14px;margin:10px 0}
+.mx-btn{padding:6px 14px;border-radius:18px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  font-size:.78rem;min-height:34px;transition:.15s}
+.mx-btn:hover{border-color:var(--gold);color:var(--gold)}
+.mx-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.mx-btn:disabled{opacity:.4;cursor:not-allowed}
+.mx-btn.rec{background:#c0392b;color:#fff;border-color:#c0392b}
+.mx-pos{margin-left:auto;color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-size:.9rem}
+.mx-bpm{width:64px;padding:3px 6px;background:#0a0a12;border:1px solid #2a2a3a;
+  color:#e6e1d5;border-radius:5px;font-size:.78rem}
+.mx-transport label{color:#aaa;font-size:.78rem;display:flex;align-items:center;gap:4px}
 
-<div id="mxMain" style="display:none;">
-  <div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;
-    padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;
-    border-radius:14px;align-items:center;">
-    <button id="mxPlay" class="btn gold">▶ Play</button>
-    <button id="mxStop" class="btn">⏹ Stop</button>
-    <label style="color:#aaa;">BPM
-      <input type="number" id="mxBpm" value="90" min="40" max="240" style="width:70px;">
-    </label>
-    <button id="mxMetro" class="btn" style="padding:6px 12px;">🕰 Metronome</button>
-    <span id="mxPos" style="margin-left:auto;font-family:monospace;color:var(--gold);">001:01:000</span>
+/* Master panel — horizontal */
+.mx-master{display:grid;grid-template-columns:auto 1fr auto;gap:14px;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:12px 16px;margin:10px 0;align-items:stretch}
+.mx-master-title{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:.8rem;text-align:center;margin-bottom:4px}
+.mx-master-left{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mx-master-meter-row{display:flex;gap:6px;align-items:center}
+.mx-master-meter{width:14px;height:110px;background:#000;border-radius:4px;
+  position:relative;overflow:hidden;border:1px solid #2a2a3a}
+.mx-master-meter-fill{position:absolute;bottom:0;width:100%;height:0%;
+  background:linear-gradient(to top,#3ddc84,#ffd166,#ff3b3b);
+  transition:height .05s}
+.mx-master-fader{-webkit-appearance:slider-vertical;writing-mode:bt-lr;
+  width:8px;height:110px;margin:0}
+.mx-master-db{font-family:'JetBrains Mono',monospace;color:var(--gold);
+  font-size:.72rem}
+.mx-master-right{display:flex;flex-direction:column;gap:8px}
+.mx-readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));
+  gap:8px}
+.mx-readout{background:#0a0a12;border:1px solid #2a2a3a;border-radius:8px;
+  padding:6px 8px;text-align:center}
+.mx-readout .lbl{color:#8a8478;font-size:.58rem;text-transform:uppercase;
+  letter-spacing:.03em;margin-bottom:2px}
+.mx-readout .val{color:var(--gold);font-family:'JetBrains Mono',monospace;
+  font-size:.95rem;font-weight:700}
+.mx-limiter-row{display:flex;align-items:center;gap:8px;font-size:.72rem;color:#aaa}
+.mx-limiter-row input{flex:1;max-width:200px}
+.mx-limiter-row .val{font-family:'JetBrains Mono',monospace;color:var(--gold);
+  font-size:.72rem;min-width:60px}
+
+/* Channel grid */
+.mx-channels{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));
+  gap:8px;margin:10px 0}
+.mx-strip{background:#181824;border:1px solid #2a2a3a;border-radius:10px;
+  padding:6px;display:flex;flex-direction:column;gap:4px;font-size:.7rem;
+  min-height:290px}
+.mx-strip-name{color:var(--gold);text-transform:uppercase;font-size:.6rem;
+  text-align:center;font-weight:600;letter-spacing:.02em}
+.mx-strip-meter-row{display:flex;gap:4px;align-items:center;justify-content:center}
+.mx-strip-meter{width:8px;height:66px;background:#000;border-radius:3px;
+  position:relative;overflow:hidden;border:1px solid #2a2a3a}
+.mx-strip-meter-fill{position:absolute;bottom:0;width:100%;height:0%;
+  background:linear-gradient(to top,#3ddc84,#ffd166);transition:height .05s}
+.mx-strip-fader{-webkit-appearance:slider-vertical;writing-mode:bt-lr;
+  width:6px;height:66px;margin:0}
+.mx-strip-pan{width:100%;height:12px;margin:0}
+.mx-strip-btns{display:flex;gap:3px}
+.mx-strip-btns button{flex:1;padding:2px 4px;font-size:.58rem;border-radius:4px;
+  background:#1e1e2c;color:#aaa;border:1px solid #2a2a3a;cursor:pointer;
+  font-weight:600;transition:.1s}
+.mx-strip-btns button.mute.active{background:#ff5a5a;color:#000;border-color:#ff5a5a}
+.mx-strip-btns button.solo.active{background:#3ddc84;color:#000;border-color:#3ddc84}
+.mx-strip-btns button:hover{border-color:var(--gold);color:var(--gold)}
+.mx-strip-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.mx-strip-eq input{width:100%;height:10px;margin:0}
+.mx-strip-eq-label{color:#8a8478;font-size:.5rem;text-align:center;
+  text-transform:uppercase;letter-spacing:.03em}
+.mx-strip-sends{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.mx-strip-sends input{width:100%;height:10px;margin:0}
+.mx-strip-sends-label{color:#8a8478;font-size:.5rem;text-align:center;
+  text-transform:uppercase;letter-spacing:.03em}
+.mx-strip-load{width:100%;padding:3px 4px;font-size:.6rem;border-radius:5px;
+  background:#1e1e2c;color:#c8c1b2;border:1px solid #2a2a3a;cursor:pointer;
+  font-weight:600;transition:.1s;margin-top:auto}
+.mx-strip-load:hover{border-color:var(--gold);color:var(--gold)}
+.mx-strip-load.loaded{color:var(--gold);border-color:var(--gold)}
+.mx-strip-takename{font-size:.55rem;color:#8a8478;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  min-height:14px}
+
+/* Take picker modal */
+.mx-modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.mx-modal.show{display:flex}
+.mx-modal-inner{background:#14141e;border:1px solid var(--gold);
+  border-radius:16px;padding:20px;max-width:520px;width:100%;
+  max-height:80vh;display:flex;flex-direction:column;gap:10px}
+.mx-modal-inner h3{color:var(--gold);margin:0}
+.mx-modal-search{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:8px 12px;font-size:.85rem;outline:none}
+.mx-modal-search:focus{border-color:var(--gold)}
+.mx-modal-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
+  min-height:100px;max-height:50vh}
+.mx-take-item{padding:10px 12px;border-radius:8px;cursor:pointer;
+  background:#0f0f1a;border:1px solid #2a2a3a;display:flex;
+  justify-content:space-between;align-items:center;font-size:.82rem;
+  color:#c8c1b2;transition:.1s}
+.mx-take-item:hover{background:#1a1a28;border-color:var(--gold);color:var(--gold)}
+.mx-take-item .meta{color:#8a8478;font-size:.7rem}
+.mx-modal-empty{color:#666;padding:20px;text-align:center;font-size:.82rem}
+.mx-modal-close{padding:8px 16px;border-radius:8px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#aaa;cursor:pointer;font-weight:600}
+.mx-modal-close:hover{border-color:var(--gold);color:var(--gold)}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-wrap">
+  <div class="mx-hero">
+    <h1>🎚️ Mixer 4.0</h1>
+    <p>Take mixer · shared transport · LUFS · EQ · sends · master limiter</p>
   </div>
-  <div id="mxStrips" style="display:flex;gap:8px;overflow-x:auto;padding:12px;
-    background:#0e0e18;border-radius:16px;border:1px solid #2a2a3a;min-height:220px;"></div>
+
+  <div id="mxError" class="mx-error" style="display:none;"></div>
+  <div id="mxLoading" class="mx-loading">⏳ Loading Mixer 4.0…</div>
+
+  <div id="mxMain" style="display:none;">
+    <div class="mx-transport">
+      <button id="mxPlay" class="mx-btn gold" title="Space">▶ Play</button>
+      <button id="mxPause" class="mx-btn">⏸ Pause</button>
+      <button id="mxStop" class="mx-btn">⏹ Stop</button>
+      <label>BPM <input id="mxBpm" class="mx-bpm" type="number" value="90" min="40" max="240"></label>
+      <button id="mxMetro" class="mx-btn" style="padding:6px 12px;">🕰 Metronome</button>
+      <button id="mxResetMeters" class="mx-btn" style="padding:6px 12px;" title="Reset LUFS / TP / LRA accumulation">↻ Reset Meters</button>
+      <span class="mx-pos" id="mxPos">001:01:000</span>
+    </div>
+
+    <div class="mx-master">
+      <div class="mx-master-left">
+        <div class="mx-master-title">MASTER</div>
+        <div class="mx-master-meter-row">
+          <div class="mx-master-meter"><div class="mx-master-meter-fill" id="mxMasterMeter"></div></div>
+          <input type="range" class="mx-master-fader" id="mxMasterFader" min="-60" max="12" step="0.1" value="0" orient="vertical">
+        </div>
+        <div class="mx-master-db" id="mxMasterDb">0.0 dB</div>
+      </div>
+      <div class="mx-master-right">
+        <div class="mx-readouts">
+          <div class="mx-readout"><div class="lbl">LUFS-I</div><div class="val" id="mxLufsI">—</div></div>
+          <div class="mx-readout"><div class="lbl">LUFS-S</div><div class="val" id="mxLufsS">—</div></div>
+          <div class="mx-readout"><div class="lbl">LUFS-M</div><div class="val" id="mxLufsM">—</div></div>
+          <div class="mx-readout"><div class="lbl">True Peak</div><div class="val" id="mxTP">—</div></div>
+          <div class="mx-readout"><div class="lbl">LRA</div><div class="val" id="mxLRA">—</div></div>
+          <div class="mx-readout"><div class="lbl">Correlation</div><div class="val" id="mxCorr">—</div></div>
+          <div class="mx-readout"><div class="lbl">Width</div><div class="val" id="mxWidth">—</div></div>
+        </div>
+        <div class="mx-limiter-row">
+          <span>Limiter</span>
+          <input type="range" id="mxLimiter" min="-6" max="0" step="0.1" value="-1.5">
+          <span class="val" id="mxLimiterVal">-1.5 dB</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-channels" id="mxStrips"></div>
+  </div>
+</div>
+
+<div id="mxTakeModal" class="mx-modal">
+  <div class="mx-modal-inner">
+    <h3>📼 Load Take → <span id="mxModalCh"></span></h3>
+    <input type="text" id="mxModalSearch" class="mx-modal-search" placeholder="Search takes…" autocomplete="off">
+    <div id="mxModalList" class="mx-modal-list"></div>
+    <button id="mxModalClose" class="mx-modal-close">Cancel</button>
+  </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-metering.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-mixer-v4.js') }}"></script>
 <script>
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
+let mixer = null;
+let meterInterval = null;
+let positionInterval = null;
+let editingChId = null;
+let takesCache = [];
+
+function showError(msg){
+  $('mxError').style.display = 'block';
+  $('mxError').textContent = '⚠ ' + msg;
+  $('mxLoading').style.display = 'none';
+}
 
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
-    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
-    else await window.Orriphael.init();
+    if (!window.OrriphaelMixerV4) throw new Error('orriphael-mixer-v4.js not loaded');
+    if (!window.TakeStore) throw new Error('TakeStore not loaded');
 
-    const LABELS = ['Drums','Bass','Lead','Chords','Pad','Arp','Pluck','Bell',
-                    'Strings','Brass','Wood','Vox','FX1','FX2','Aux1','Aux2'];
-    for (let i = 0; i < 16; i++)
-      Orriphael.createTrack('ch' + (i + 1), { label: LABELS[i] });
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
 
-    const c = $('mxStrips');
-    c.innerHTML = '';
-    Orriphael.tracks.forEach((t, id) => {
-      const strip = document.createElement('div');
-      strip.style.cssText = 'width:80px;padding:8px;background:#181824;border-radius:12px;text-align:center;border:1px solid #2a2a3a;display:flex;flex-direction:column;gap:6px;';
-      strip.innerHTML = `
-        <div style="font-size:.62rem;color:var(--gold);text-transform:uppercase;">${t.label}</div>
-        <div style="height:56px;width:8px;background:#000;border-radius:4px;margin:0 auto;position:relative;overflow:hidden;">
-          <div data-meter="${id}" style="position:absolute;bottom:0;width:100%;height:0%;background:linear-gradient(to top,#3ddc84,#ffd166);transition:height .05s;"></div>
-        </div>
-        <input type="range" class="fader" data-track="${id}" orient="vertical" min="0" max="1" step="0.01" value="0.8" style="width:6px;height:90px;-webkit-appearance:slider-vertical;writing-mode:bt-lr;margin:0 auto;">
-        <input type="range" class="pan" data-track="${id}" min="-1" max="1" step="0.01" value="0" style="width:60px;margin:0 auto;">
-        <div style="display:flex;gap:2px;justify-content:center;">
-          <button class="mute" data-track="${id}" style="font-size:.6rem;padding:2px 6px;border-radius:6px;background:#1e1e2c;color:#aaa;border:1px solid #2a2a3a;cursor:pointer;">M</button>
-          <button class="solo" data-track="${id}" style="font-size:.6rem;padding:2px 6px;border-radius:6px;background:#1e1e2c;color:#aaa;border:1px solid #2a2a3a;cursor:pointer;">S</button>
-        </div>`;
-      c.appendChild(strip);
-    });
+    mixer = new OrriphaelMixerV4();
+    mixer.init();
 
-    c.addEventListener('input', e => {
-      const id = e.target.dataset.track;
-      if (!id) return;
-      if (e.target.classList.contains('fader')) Orriphael.setVolume(id, parseFloat(e.target.value));
-      if (e.target.classList.contains('pan')) Orriphael.setPan(id, parseFloat(e.target.value));
-    });
-    c.addEventListener('click', e => {
-      const id = e.target.dataset.track;
-      if (!id) return;
-      if (e.target.classList.contains('mute')) {
-        const t = Orriphael.tracks.get(id);
-        Orriphael.setMute(id, !t.state.muted);
-      }
-      if (e.target.classList.contains('solo')) {
-        const t = Orriphael.tracks.get(id);
-        Orriphael.setSolo(id, !t.state.soloed);
-      }
-    });
+    buildStrips();
+    wireTransport();
+    wireMaster();
+    wireModal();
+    wireKeyboard();
 
-    $('mxPlay').onclick = () => Orriphael.play();
-    $('mxStop').onclick = () => Orriphael.stop();
-    $('mxBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
-    $('mxMetro').onclick = () => {
-      Orriphael.metronome = !Orriphael.metronome;
-      $('mxMetro').style.background = Orriphael.metronome ? '#d4af37' : '';
-    };
-
-    setInterval(() => {
-      Orriphael.tracks.forEach((t, id) => {
-        const lvl = Orriphael.trackLevel(id);
-        const el = document.querySelector(`[data-meter="${id}"]`);
-        if (el) el.style.height = (lvl * 100).toFixed(0) + '%';
-      });
-      const p = Orriphael.getPosition();
-      const bar = Math.floor(p / 4) + 1;
-      $('mxPos').textContent = String(bar).padStart(3, '0') + ':01:000';
-    }, 80);
+    $('mxBpm').value = window.Orriphael.bpm || 90;
+    $('mxLimiter').value = mixer.getLimiterThresholdDb();
+    $('mxLimiterVal').textContent = mixer.getLimiterThresholdDb().toFixed(1) + ' dB';
+    $('mxMasterFader').value = mixer.getMasterGainDb().toFixed(1);
+    $('mxMasterDb').textContent = mixer.getMasterGainDb().toFixed(1) + ' dB';
 
     $('mxLoading').style.display = 'none';
     $('mxMain').style.display = 'block';
-  } catch (err) {
-    console.error(err);
-    $('mxError').style.display = 'block';
-    $('mxError').textContent = '⚠ ' + err.message;
-    $('mxLoading').style.display = 'none';
+
+    startPolling();
+  } catch(e){
+    console.error(e);
+    showError(e.message);
   }
+}
+
+function buildStrips(){
+  const c = $('mxStrips');
+  c.innerHTML = '';
+  for (let i = 0; i < mixer.opts.channelCount; i++){
+    const chId = 'ch' + (i + 1);
+    const label = mixer.opts.channelLabels[i];
+    const ch = mixer.channels.get(chId);
+
+    const strip = document.createElement('div');
+    strip.className = 'mx-strip';
+    strip.dataset.ch = chId;
+
+    strip.innerHTML = `
+      <div class="mx-strip-name">${label}</div>
+      <div class="mx-strip-meter-row">
+        <div class="mx-strip-meter"><div class="mx-strip-meter-fill" data-meter="${chId}"></div></div>
+        <input type="range" class="mx-strip-fader" data-track="${chId}" orient="vertical" min="0" max="1" step="0.01" value="${ch.track.state.volume}">
+      </div>
+      <input type="range" class="mx-strip-pan" data-track="${chId}" min="-1" max="1" step="0.01" value="${ch.track.state.pan}">
+      <div class="mx-strip-btns">
+        <button class="mute" data-track="${chId}">M</button>
+        <button class="solo" data-track="${chId}">S</button>
+      </div>
+      <div class="mx-strip-eq-label">EQ</div>
+      <div class="mx-strip-eq">
+        <input type="range" data-eq="low" data-track="${chId}" min="-12" max="12" step="0.5" value="0">
+        <input type="range" data-eq="mid" data-track="${chId}" min="-12" max="12" step="0.5" value="0">
+        <input type="range" data-eq="high" data-track="${chId}" min="-12" max="12" step="0.5" value="0">
+      </div>
+      <div class="mx-strip-sends-label">SENDS</div>
+      <div class="mx-strip-sends">
+        <input type="range" data-send="A" data-track="${chId}" min="0" max="1" step="0.01" value="0">
+        <input type="range" data-send="B" data-track="${chId}" min="0" max="1" step="0.01" value="0">
+        <input type="range" data-send="C" data-track="${chId}" min="0" max="1" step="0.01" value="0">
+        <input type="range" data-send="D" data-track="${chId}" min="0" max="1" step="0.01" value="0">
+      </div>
+      <button class="mx-strip-load" data-track="${chId}">📼 Load</button>
+      <div class="mx-strip-takename" data-takename="${chId}"></div>
+    `;
+    c.appendChild(strip);
+  }
+
+  c.addEventListener('input', e => {
+    const chId = e.target.dataset.track;
+    if (!chId) return;
+    if (e.target.classList.contains('mx-strip-fader')){
+      mixer.setVolume(chId, parseFloat(e.target.value));
+    } else if (e.target.classList.contains('mx-strip-pan')){
+      mixer.setPan(chId, parseFloat(e.target.value));
+    } else if (e.target.dataset.eq){
+      mixer.setEQ(chId, e.target.dataset.eq, parseFloat(e.target.value));
+    } else if (e.target.dataset.send){
+      mixer.setSend(chId, e.target.dataset.send, parseFloat(e.target.value));
+    }
+  });
+
+  c.addEventListener('click', e => {
+    const chId = e.target.dataset.track;
+    if (!chId) return;
+    if (e.target.classList.contains('mute')){
+      const ch = mixer.channels.get(chId);
+      const next = !ch.track.state.muted;
+      mixer.setMute(chId, next);
+      e.target.classList.toggle('active', next);
+    }
+    if (e.target.classList.contains('solo')){
+      const ch = mixer.channels.get(chId);
+      const next = !ch.track.state.soloed;
+      mixer.setSolo(chId, next);
+      // single-solo model in engine: refresh all S buttons
+      mixer.channels.forEach((c2, id2) => {
+        const btn = c.querySelector(`.solo[data-track="${id2}"]`);
+        if (btn) btn.classList.toggle('active', c2.track.state.soloed);
+      });
+    }
+    if (e.target.classList.contains('mx-strip-load')){
+      const ch = mixer.channels.get(chId);
+      if (ch.takeId){ unloadChannel(chId); }
+      else { openTakePicker(chId); }
+    }
+  });
+}
+
+async function loadChannel(chId, takeId){
+  try {
+    const { takeMeta } = await mixer.loadTake(chId, takeId);
+    updateChannelLoadedUI(chId, takeMeta);
+    closeModal();
+  } catch(e){
+    showError('Load failed: ' + e.message);
+  }
+}
+
+function unloadChannel(chId){
+  mixer.unloadTake(chId);
+  updateChannelLoadedUI(chId, null);
+}
+
+function updateChannelLoadedUI(chId, takeMeta){
+  const strip = document.querySelector(`.mx-strip[data-ch="${chId}"]`);
+  if (!strip) return;
+  const btn = strip.querySelector('.mx-strip-load');
+  const nameEl = strip.querySelector(`[data-takename="${chId}"]`);
+  if (takeMeta){
+    btn.textContent = '✕ Unload';
+    btn.classList.add('loaded');
+    nameEl.textContent = `${takeMeta.name} · ${takeMeta.duration.toFixed(1)}s`;
+  } else {
+    btn.textContent = '📼 Load';
+    btn.classList.remove('loaded');
+    nameEl.textContent = '';
+  }
+}
+
+function openTakePicker(chId){
+  editingChId = chId;
+  const strip = document.querySelector(`.mx-strip[data-ch="${chId}"]`);
+  const label = strip ? strip.querySelector('.mx-strip-name').textContent : chId;
+  $('mxModalCh').textContent = label;
+  $('mxModalSearch').value = '';
+  $('mxTakeModal').classList.add('show');
+  refreshTakeList();
+  setTimeout(() => $('mxModalSearch').focus(), 50);
+}
+
+function closeModal(){
+  $('mxTakeModal').classList.remove('show');
+  editingChId = null;
+}
+
+async function refreshTakeList(){
+  const list = $('mxModalList');
+  list.innerHTML = '<div class="mx-modal-empty">⏳ Loading…</div>';
+  try {
+    takesCache = await TakeStore.list();
+    takesCache.sort((a, b) => (b.created || 0) - (a.created || 0));
+    renderTakeList('');
+  } catch(e){
+    list.innerHTML = `<div class="mx-modal-empty">⚠ ${e.message}</div>`;
+  }
+}
+
+function renderTakeList(filter){
+  const list = $('mxModalList');
+  const q = (filter || '').trim().toLowerCase();
+  const items = takesCache.filter(t => !q ||
+    (t.name || '').toLowerCase().includes(q) ||
+    (t.instrument || '').toLowerCase().includes(q));
+
+  if (!items.length){
+    list.innerHTML = takesCache.length === 0
+      ? '<div class="mx-modal-empty">No takes yet. <a href="/orriphael-recorder" style="color:var(--gold);">Record one →</a></div>'
+      : '<div class="mx-modal-empty">No matches.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  items.forEach(t => {
+    const el = document.createElement('div');
+    el.className = 'mx-take-item';
+    const dur = (t.duration || 0).toFixed(1) + 's';
+    const dt = t.created ? new Date(t.created).toLocaleString() : '';
+    el.innerHTML = `
+      <span>🎵 ${t.name || 'untitled'}</span>
+      <span class="meta">${t.instrument || ''} · ${dur}${dt ? ' · ' + dt : ''}</span>
+    `;
+    el.onclick = () => loadChannel(editingChId, t.id);
+    list.appendChild(el);
+  });
+}
+
+function wireTransport(){
+  $('mxPlay').onclick = async () => {
+    try {
+      await mixer.play();
+      $('mxPlay').disabled = true;
+    } catch(e){ showError(e.message); }
+  };
+  $('mxPause').onclick = () => {
+    if (mixer.isPlaying && !mixer.isPaused){
+      mixer.pause();
+      $('mxPlay').disabled = false;
+    } else if (mixer.isPaused){
+      mixer.play().catch(e => showError(e.message));
+      $('mxPlay').disabled = true;
+    }
+  };
+  $('mxStop').onclick = () => {
+    mixer.stop();
+    $('mxPlay').disabled = false;
+  };
+  $('mxBpm').oninput = (e) => {
+    const v = parseInt(e.target.value);
+    if (isNaN(v)) return;   // MG-C3 fix: block NaN propagation
+    window.Orriphael.setBpm(Math.max(40, Math.min(240, v)));
+  };
+  $('mxMetro').onclick = () => {
+    window.Orriphael.metronome = !window.Orriphael.metronome;
+    $('mxMetro').style.background = window.Orriphael.metronome ? '#d4af37' : '';
+    $('mxMetro').style.color = window.Orriphael.metronome ? '#000' : '';
+  };
+  $('mxResetMeters').onclick = () => {
+    mixer.resetMasterMeters();
+  };
+}
+
+function wireMaster(){
+  $('mxMasterFader').oninput = (e) => {
+    const db = parseFloat(e.target.value);
+    mixer.setMasterGainDb(db);
+    $('mxMasterDb').textContent = db.toFixed(1) + ' dB';
+  };
+  $('mxLimiter').oninput = (e) => {
+    const db = parseFloat(e.target.value);
+    mixer.setLimiterThresholdDb(db);
+    $('mxLimiterVal').textContent = db.toFixed(1) + ' dB';
+  };
+}
+
+function wireModal(){
+  $('mxModalClose').onclick = closeModal;
+  $('mxTakeModal').onclick = (e) => { if (e.target === $('mxTakeModal')) closeModal(); };
+  $('mxModalSearch').oninput = (e) => renderTakeList(e.target.value);
+}
+
+function wireKeyboard(){
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (mixer.isPlaying && !mixer.isPaused) $('mxPause').click();
+      else if (mixer.isPaused) $('mxPause').click();
+      else $('mxPlay').click();
+    }
+    if (e.key === 'Escape') closeModal();
+  });
+}
+
+function startPolling(){
+  // Fast poll — meters + position
+  positionInterval = setInterval(() => {
+    if (!mixer || !mixer.isPlaying) return;
+    const posBeats = mixer.getPositionBeats();
+    const bars = Math.floor(posBeats / 4) + 1;
+    const beats = Math.floor(posBeats % 4) + 1;
+    const subs = Math.floor((posBeats % 1) * 1000);
+    $('mxPos').textContent = String(bars).padStart(3, '0') + ':' +
+                             String(beats).padStart(2, '0') + ':' +
+                             String(subs).padStart(3, '0');
+  }, 80);
+
+  // Slower poll — channel meters + master meter + LUFS/TP/Corr
+  meterInterval = setInterval(() => {
+    // Channel meters
+    mixer.channels.forEach((ch, chId) => {
+      const lvl = mixer.getTrackLevel(chId);
+      const el = document.querySelector(`[data-meter="${chId}"]`);
+      if (el) el.style.height = Math.min(100, lvl * 100).toFixed(0) + '%';
+    });
+    // Master meter
+    const ml = mixer.getMasterLevel();
+    const mm = $('mxMasterMeter');
+    if (mm) mm.style.height = Math.min(100, ml * 100).toFixed(0) + '%';
+
+    // LUFS / TP / Corr
+    const snap = mixer.getMasterSnapshot();
+    $('mxLufsI').textContent = (isFinite(snap.lufs) && snap.lufs > -70) ? snap.lufs.toFixed(1) : '—';
+    $('mxLufsS').textContent = (isFinite(snap.st) && snap.st > -70) ? snap.st.toFixed(1) : '—';
+    $('mxLufsM').textContent = (isFinite(snap.mo) && snap.mo > -70) ? snap.mo.toFixed(1) : '—';
+    $('mxTP').textContent = (isFinite(snap.tp) && snap.tp > -80) ? snap.tp.toFixed(1) : '—';
+    $('mxLRA').textContent = (isFinite(snap.lra) && snap.lra > 0) ? snap.lra.toFixed(1) : '—';
+    $('mxCorr').textContent = isFinite(snap.corr) ? snap.corr.toFixed(2) : '—';
+    $('mxWidth').textContent = isFinite(snap.width) ? (snap.width * 100).toFixed(0) + '%' : '—';
+  }, 100);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
