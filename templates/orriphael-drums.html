@@ -1,125 +1,718 @@
 {% extends "base.html" %}
 {% block head %}
+<title>Orriphael · Drums V2</title>
 <style>
+.dr-wrap{max-width:1400px;margin:0 auto;padding:16px}
+.dr-hero{text-align:center;padding:14px 0}
+.dr-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px;font-size:1.5rem}
+.dr-hero p{color:#8a8478;margin:0;font-size:.88rem}
+.dr-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.dr-loading{text-align:center;padding:40px;color:#8a8478}
+.dr-transport{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:10px 14px;margin:10px 0}
+.dr-btn{padding:6px 14px;border-radius:18px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  font-size:.78rem;min-height:34px;transition:.15s;
+  display:inline-flex;align-items:center;gap:5px}
+.dr-btn:hover{border-color:var(--gold);color:var(--gold)}
+.dr-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.dr-btn.rec{background:#c0392b;border-color:#c0392b;color:#fff}
+.dr-btn:disabled{opacity:.4;cursor:not-allowed}
+.dr-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:6px 10px;font-size:.78rem;min-width:170px}
+.dr-num{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:6px;padding:5px 8px;font-size:.78rem;width:66px}
+.dr-ctrl-label{color:#aaa;font-size:.78rem;display:flex;align-items:center;gap:5px}
+.dr-status{margin-left:auto;color:#8a8478;font-family:monospace;font-size:.78rem}
+.dr-grid-2{display:grid;grid-template-columns:minmax(260px, 1fr) minmax(400px, 2fr);
+  gap:16px;align-items:start}
+@media(max-width:900px){.dr-grid-2{grid-template-columns:1fr}}
+
+/* Pads */
+.dr-pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dr-pad{aspect-ratio:1;background:linear-gradient(145deg,#1e1a2f,#0f0c1a);
-border:1px solid rgba(212,175,55,.25);border-radius:14px;display:flex;align-items:center;
-justify-content:center;color:var(--gold);cursor:pointer;user-select:none;font-weight:600;
-font-size:.75rem;transition:.08s;text-align:center;padding:6px;}
-.dr-pad.active{background:var(--gold);color:#000;transform:scale(.95);}
-.dr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
-.dr-seq{display:grid;grid-template-columns:110px repeat(16,1fr);gap:3px;align-items:center;}
-.dr-cell{height:26px;background:#1a1a28;border-radius:5px;cursor:pointer;transition:.05s;}
-.dr-cell.active{background:var(--gold);}
-.dr-cell.playing{outline:2px solid #ffd966;}
-.dr-lbl{font-size:.7rem;color:var(--gold);text-align:right;padding-right:6px;}
-.dr-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
-border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;}
+  border:1px solid rgba(212,175,55,.25);border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--gold);cursor:pointer;user-select:none;font-weight:600;
+  font-size:.72rem;transition:.06s;text-align:center;padding:6px;
+  position:relative;overflow:hidden;min-height:70px}
+.dr-pad:hover{border-color:var(--gold)}
+.dr-pad.active{background:var(--gold);color:#000;transform:scale(.95)}
+.dr-pad-label{pointer-events:none;line-height:1.15;font-size:.65rem}
+.dr-pad-key{position:absolute;top:4px;right:6px;font-size:.58rem;
+  color:#8a8478;font-family:monospace;background:#0a0a12;
+  padding:1px 5px;border-radius:4px;pointer-events:none}
+.dr-pad.active .dr-pad-key{color:var(--gold);background:rgba(0,0,0,0.4)}
+
+/* Sequencer */
+.dr-seq-header{color:var(--gold);font-family:'Cinzel Decorative',serif;
+  font-size:.88rem;margin:0 0 8px;display:flex;justify-content:space-between;
+  align-items:center}
+.dr-seq-toggle{font-family:monospace;font-size:.7rem;color:#8a8478;
+  cursor:pointer;padding:2px 8px;border:1px solid #2a2a3a;
+  border-radius:6px;background:#0a0a12}
+.dr-seq-toggle:hover{color:var(--gold);border-color:var(--gold)}
+.dr-seq{display:grid;grid-template-columns:90px repeat(16,1fr);
+  gap:3px;align-items:center}
+.dr-lbl{font-size:.65rem;color:var(--gold);text-align:right;
+  padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-radius:4px;cursor:pointer;transition:.1s}
+.dr-lbl:hover{background:rgba(212,175,55,0.1)}
+.dr-lbl.aux{color:#8a8478}
+.dr-lbl-b{font-weight:700;font-family:monospace;font-size:.58rem;
+  color:#666;text-align:right;padding-right:6px}
+.dr-row{display:contents}
+.dr-cell{height:26px;background:#1a1a28;border-radius:5px;cursor:pointer;
+  transition:.05s;position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,0.03)}
+.dr-cell:hover{border-color:var(--gold)}
+.dr-cell.beat-start{border-left:2px solid #4a4a5a}
+.dr-cell.bar-start{border-left:2px solid var(--gold)}
+.dr-cell-fill{position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(to top,#d4af37,#ffd966);
+  height:0%;transition:height .05s}
+.dr-cell.active .dr-cell-fill{height:100%}
+.dr-cell.playing{outline:2px solid #ffd966;outline-offset:-2px;
+  box-shadow:0 0 8px rgba(255,217,102,0.5)}
+.dr-cell.playing .dr-cell-fill{filter:brightness(1.3)}
+.dr-vel-badge{position:absolute;top:1px;right:2px;font-size:.5rem;
+  color:#000;font-family:monospace;font-weight:700;opacity:.8;pointer-events:none}
+
+/* Pad tools */
+.dr-pad-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dr-tool{padding:4px 10px;border-radius:12px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#aaa;font-size:.68rem;font-weight:600;
+  cursor:pointer;transition:.1s}
+.dr-tool:hover{border-color:var(--gold);color:var(--gold)}
+.dr-tool.danger{color:#ff5a5a}
+.dr-tool.danger:hover{border-color:#ff5a5a;color:#ff5a5a}
 </style>
 {% endblock %}
-{% block content %}
-<h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;">🥁 Orriphael Drums</h2>
-<div id="drError" class="dr-error" style="display:none;"></div>
-<div id="drLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
 
-<div id="drMain" style="display:none;">
-  <div class="op-transport" style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;
-    padding:12px 16px;background:#14141e;border:1px solid #2a2a3a;border-radius:14px;align-items:center;">
-    <button id="drPlay" class="btn gold">▶ Play</button>
-    <button id="drStop" class="btn">⏹ Stop</button>
-    <label style="color:#aaa;font-size:.85rem;">BPM
-      <input type="number" id="drBpm" value="90" min="40" max="240" style="width:70px;">
-    </label>
-    <label style="color:#aaa;font-size:.85rem;display:flex;align-items:center;gap:6px;">
-      <input type="checkbox" id="drMetro"> Metronome
-    </label>
-    <button id="drClear" class="btn" style="padding:4px 12px;margin-left:auto;">🗑 Clear</button>
+{% block content %}
+<div class="dr-wrap">
+  <div class="dr-hero">
+    <h1>🥁 Orriphael Drums V2</h1>
+    <p>16 pads · 16-step sequencer · velocity · presets · keyboard · record · auto-save</p>
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
-    <div class="dr-grid" id="drPads"></div>
-    <div>
-      <h3 style="color:var(--gold);">🎼 Step Sequencer (16 steps)</h3>
-      <div class="dr-seq" id="drSeq"></div>
+
+  <div id="drError" class="dr-error" style="display:none;"></div>
+  <div id="drLoading" class="dr-loading">⏳ Loading…</div>
+
+  <div id="drMain" style="display:none;">
+    <div class="dr-transport">
+      <button id="drPlay" class="dr-btn gold">▶ Play</button>
+      <button id="drStop" class="dr-btn">⏹ Stop</button>
+      <label class="dr-ctrl-label">BPM
+        <input type="number" id="drBpm" class="dr-num" value="90" min="40" max="240">
+      </label>
+      <label class="dr-ctrl-label">
+        <input type="checkbox" id="drMetro"> Metronome
+      </label>
+      <select id="drPreset" class="dr-select">
+        <option value="">— preset —</option>
+        <option value="4-on-floor">4-on-Floor</option>
+        <option value="boom-bap">Boom-Bap</option>
+        <option value="trap">Trap</option>
+        <option value="half-time">Half-Time</option>
+        <option value="rock">Rock</option>
+        <option value="break">Break</option>
+      </select>
+      <button id="drRandomize" class="dr-btn">🎲 Randomize</button>
+      <button id="drClear" class="dr-btn" style="color:#ff5a5a;">🗑 Clear</button>
+      <button id="drRec" class="dr-btn rec">🔴 Record</button>
+      <button id="drSave" class="dr-btn">💾 Save</button>
+      <label class="dr-btn" style="cursor:pointer;">📂 Load
+        <input type="file" id="drFile" accept=".json" style="display:none;">
+      </label>
+      <span class="dr-status" id="drStatus">Ready</span>
+    </div>
+
+    <div class="dr-grid-2">
+      <div>
+        <div class="dr-pads" id="drPads"></div>
+        <div class="dr-pad-tools">
+          <span style="color:#8a8478;font-size:.7rem;padding:4px 0;">
+            Keyboard: 1234 / QWER / ASDF / ZXCV · Space=play · Ctrl+Z=undo
+          </span>
+        </div>
+      </div>
+      <div>
+        <div class="dr-seq-header">
+          <span>🎼 Sequencer (16 steps)</span>
+          <span id="drSeqToggle" class="dr-seq-toggle">8 / 16 rows</span>
+        </div>
+        <div class="dr-seq" id="drSeq"></div>
+      </div>
     </div>
   </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
-const errBox = $('drError'), loading = $('drLoading'), main = $('drMain');
+const LS_KEY = 'orriphael.drums.v2';
+const ROWS = 16, STEPS = 16;
+const VEL_CYCLE = [0.25, 0.5, 0.75, 1.0];
 
-function fail(msg){
-  errBox.style.display = 'block';
-  errBox.textContent = '⚠ ' + msg;
-  loading.style.display = 'none';
+const PAD_KEYS = [
+  '1','2','3','4',
+  'q','w','e','r',
+  'a','s','d','f',
+  'z','x','c','v'
+];
+
+const PRESETS = {
+  '4-on-floor': {
+    kick: [0, 4, 8, 12],
+    clap: [4, 12],
+    hatClosed: [0, 2, 4, 6, 8, 10, 12, 14],
+  },
+  'boom-bap': {
+    kick: [0, 7, 10],
+    snare: [4, 12],
+    hatClosed: [0, 2, 4, 6, 8, 10, 12, 14],
+  },
+  'trap': {
+    kick: [0, 4, 7, 8, 12, 15],
+    snare: [4, 12],
+    hatClosed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  },
+  'half-time': {
+    kick: [0, 11],
+    snare: [8],
+    hatClosed: [0, 2, 4, 6, 8, 10, 12, 14],
+  },
+  'rock': {
+    kick: [0, 8, 10],
+    snare: [4, 12],
+    hatClosed: [0, 2, 4, 6, 8, 10, 12, 14],
+  },
+  'break': {
+    kick: [0, 2, 8, 10],
+    snare: [4, 12],
+    hatClosed: [0, 2, 4, 6, 8, 10, 12, 14],
+  },
+};
+
+const state = {
+  drums: null,
+  pattern: null,
+  pads: [],
+  cellCache: [],       // [row][step] → element
+  lastStep: null,
+  undo: [],
+  redo: [],
+  showAuxRows: false,
+  recording: false,
+};
+
+function makeEmptyPattern(){
+  return Array.from({length: ROWS}, () =>
+    Array.from({length: STEPS}, () => ({ on: false, vel: 0.8 }))
+  );
 }
 
+function clonePattern(p){ return JSON.parse(JSON.stringify(p)); }
+
+function fail(msg){
+  $('drError').style.display = 'block';
+  $('drError').textContent = '⚠ ' + msg;
+  $('drLoading').style.display = 'none';
+  console.error('[DrumsV2]', msg);
+}
+
+function pushUndo(){
+  state.undo.push(clonePattern(state.pattern));
+  if (state.undo.length > 50) state.undo.shift();
+  state.redo.length = 0;
+}
+
+function undo(){
+  if (!state.undo.length) return false;
+  state.redo.push(clonePattern(state.pattern));
+  state.pattern = state.undo.pop();
+  renderSequencer();
+  autoSave();
+  return true;
+}
+
+function redo(){
+  if (!state.redo.length) return false;
+  state.undo.push(clonePattern(state.pattern));
+  state.pattern = state.redo.pop();
+  renderSequencer();
+  autoSave();
+  return true;
+}
+
+function autoSave(){
+  try {
+    const payload = {
+      pattern: state.pattern,
+      bpm: state.drums ? window.Orriphael.bpm : 90,
+      showAux: state.showAuxRows,
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  } catch(e){}
+}
+
+function autoLoad(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data.pattern && Array.isArray(data.pattern) && data.pattern.length === ROWS){
+      state.pattern = data.pattern;
+      if (typeof data.showAux === 'boolean') state.showAuxRows = data.showAux;
+      if (data.bpm && $('drBpm')) $('drBpm').value = data.bpm;
+      return true;
+    }
+  } catch(e){}
+  return false;
+}
+
+// ============================================================
+// Pad rendering
+// ============================================================
+function renderPads(){
+  const c = $('drPads');
+  c.innerHTML = '';
+  const labels = state.drums.pads.slice(0, 16);
+  state.pads = labels;
+  labels.forEach((label, i) => {
+    const el = document.createElement('div');
+    el.className = 'dr-pad';
+    el.dataset.pad = i;
+    const keyHint = PAD_KEYS[i] ? PAD_KEYS[i].toUpperCase() : '';
+    el.innerHTML =
+      '<span class="dr-pad-label">' + label + '</span>' +
+      '<span class="dr-pad-key">' + keyHint + '</span>';
+    const hit = () => {
+      try { state.drums.hit(i, null, 0.9); } catch(e){}
+      el.classList.add('active');
+      setTimeout(() => el.classList.remove('active'), 100);
+    };
+    el.onmousedown = hit;
+    el.ontouchstart = (e) => { e.preventDefault(); hit(); };
+    c.appendChild(el);
+  });
+}
+
+// ============================================================
+// Sequencer rendering
+// ============================================================
+function visibleRowIndices(){
+  if (state.showAuxRows) return Array.from({length: ROWS}, (_, i) => i);
+  return [0, 1, 2, 3, 4, 5, 6, 7];
+}
+
+function renderSequencer(){
+  const sc = $('drSeq');
+  sc.innerHTML = '';
+  state.cellCache = [];
+
+  // Header row
+  sc.appendChild(document.createElement('div'));
+  for (let s = 0; s < STEPS; s++){
+    const h = document.createElement('div');
+    h.className = 'dr-lbl-b';
+    h.textContent = s % 4 === 0 ? (s / 4 + 1) : '';
+    sc.appendChild(h);
+  }
+
+  const rows = visibleRowIndices();
+  rows.forEach(r => {
+    // Row label
+    const lbl = document.createElement('div');
+    lbl.className = 'dr-lbl' + (r >= 8 ? ' aux' : '');
+    lbl.textContent = state.pads[r] || ('Pad ' + (r + 1));
+    lbl.title = 'Click to preview · right-click to clear row';
+    lbl.onclick = () => {
+      try { state.drums.hit(r, null, 0.9); } catch(e){}
+    };
+    lbl.oncontextmenu = (e) => {
+      e.preventDefault();
+      if (!confirm('Clear row "' + (state.pads[r] || 'Pad ' + (r+1)) + '"?')) return;
+      pushUndo();
+      for (let s = 0; s < STEPS; s++){
+        state.pattern[r][s].on = false;
+        state.pattern[r][s].vel = 0.8;
+      }
+      renderSequencer();
+      autoSave();
+    };
+    sc.appendChild(lbl);
+
+    // Cells
+    for (let s = 0; s < STEPS; s++){
+      const cell = document.createElement('div');
+      cell.className = 'dr-cell';
+      if (s % 16 === 0) cell.classList.add('bar-start');
+      else if (s % 4 === 0) cell.classList.add('beat-start');
+      cell.dataset.r = r;
+      cell.dataset.s = s;
+      cell.innerHTML = '<div class="dr-cell-fill"></div>';
+
+      cell.onclick = (e) => {
+        pushUndo();
+        const cellData = state.pattern[r][s];
+        if (e.shiftKey){
+          const idx = VEL_CYCLE.indexOf(cellData.vel);
+          cellData.vel = VEL_CYCLE[(idx + 1) % VEL_CYCLE.length];
+          cellData.on = true;
+        } else {
+          cellData.on = !cellData.on;
+        }
+        updateCellVisual(r, s);
+        autoSave();
+      };
+      cell.oncontextmenu = (e) => {
+        e.preventDefault();
+        pushUndo();
+        state.pattern[r][s].on = false;
+        state.pattern[r][s].vel = 0.8;
+        updateCellVisual(r, s);
+        autoSave();
+      };
+      sc.appendChild(cell);
+      if (!state.cellCache[r]) state.cellCache[r] = [];
+      state.cellCache[r][s] = cell;
+    }
+  });
+
+  // Paint initial state
+  rows.forEach(r => {
+    for (let s = 0; s < STEPS; s++) updateCellVisual(r, s);
+  });
+
+  $('drSeqToggle').textContent = state.showAuxRows ? '16 / 16 rows' : '8 / 16 rows';
+}
+
+function updateCellVisual(r, s){
+  const cell = state.cellCache[r] && state.cellCache[r][s];
+  if (!cell) return;
+  const data = state.pattern[r][s];
+  cell.classList.toggle('active', data.on);
+  const fill = cell.querySelector('.dr-cell-fill');
+  if (fill){
+    fill.style.height = data.on ? (data.vel * 100) + '%' : '0%';
+  }
+  // Velocity badge if not default 0.8
+  let badge = cell.querySelector('.dr-vel-badge');
+  if (data.on && data.vel !== 0.8){
+    if (!badge){
+      badge = document.createElement('span');
+      badge.className = 'dr-vel-badge';
+      cell.appendChild(badge);
+    }
+    badge.textContent = Math.round(data.vel * 100);
+  } else if (badge){
+    badge.remove();
+  }
+}
+
+// ============================================================
+// Preset patterns
+// ============================================================
+function applyPreset(name){
+  const preset = PRESETS[name];
+  if (!preset) return;
+  pushUndo();
+  state.pattern = makeEmptyPattern();
+  const rowMap = { kick: 0, snare: 1, hatClosed: 2, hatOpen: 3,
+                   clap: 4, tomLow: 5, tomMid: 6, tomHi: 7 };
+  Object.entries(preset).forEach(([key, steps]) => {
+    const row = rowMap[key];
+    if (row == null) return;
+    const vel = key === 'kick' || key === 'snare' ? 0.95 :
+                key === 'hatClosed' ? 0.65 : 0.85;
+    steps.forEach(s => {
+      if (s >= 0 && s < STEPS){
+        state.pattern[row][s] = { on: true, vel };
+      }
+    });
+  });
+  renderSequencer();
+  autoSave();
+  $('drStatus').textContent = 'Loaded preset: ' + name;
+}
+
+// ============================================================
+// Randomize — musically weighted
+// ============================================================
+function randomize(){
+  pushUndo();
+  const beats = [0, 4, 8, 12];
+  const backbeats = [4, 12];
+
+  // Kick: 60% chance on beats
+  beats.forEach(s => { if (Math.random() < 0.6) state.pattern[0][s] = { on: true, vel: 0.95 }; });
+  // Snare: 70% on backbeats
+  backbeats.forEach(s => { if (Math.random() < 0.7) state.pattern[1][s] = { on: true, vel: 0.9 }; });
+  // Hat closed: 40% on 8ths, 15% on other 16ths
+  for (let s = 0; s < STEPS; s++){
+    const is8th = s % 2 === 0;
+    if (Math.random() < (is8th ? 0.4 : 0.15)){
+      state.pattern[2][s] = { on: true, vel: is8th ? 0.7 : 0.55 };
+    }
+  }
+  // Occasional clap on backbeats
+  backbeats.forEach(s => { if (Math.random() < 0.3) state.pattern[4][s] = { on: true, vel: 0.85 }; });
+  // Occasional open hat
+  for (let s = 0; s < STEPS; s++){
+    if (Math.random() < 0.08) state.pattern[3][s] = { on: true, vel: 0.75 };
+  }
+
+  renderSequencer();
+  autoSave();
+  $('drStatus').textContent = 'Randomized';
+}
+
+// ============================================================
+// Playback clock handler
+// ============================================================
+function onClockTick(data){
+  const step = data.step;
+  const time = data.time;
+
+  // Play hits
+  for (let r = 0; r < ROWS; r++){
+    const cell = state.pattern[r][step];
+    if (cell && cell.on){
+      try { state.drums.hit(r, time, cell.vel); } catch(e){}
+    }
+  }
+
+  // Clear previous highlights
+  if (state.lastStep != null){
+    visibleRowIndices().forEach(r => {
+      const el = state.cellCache[r] && state.cellCache[r][state.lastStep];
+      if (el) el.classList.remove('playing');
+    });
+  }
+
+  // Set new highlights
+  visibleRowIndices().forEach(r => {
+    const el = state.cellCache[r] && state.cellCache[r][step];
+    if (el) el.classList.add('playing');
+  });
+  state.lastStep = step;
+}
+
+function clearPlayingHighlights(){
+  if (state.lastStep != null){
+    visibleRowIndices().forEach(r => {
+      const el = state.cellCache[r] && state.cellCache[r][state.lastStep];
+      if (el) el.classList.remove('playing');
+    });
+    state.lastStep = null;
+  }
+}
+
+// ============================================================
+// Save / Load JSON
+// ============================================================
+function savePattern(){
+  const payload = {
+    version: '2.0',
+    drums: 'orriphael-drums',
+    bpm: state.drums ? window.Orriphael.bpm : 90,
+    pattern: state.pattern,
+    created: Date.now(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'drums-pattern-' + Date.now() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  $('drStatus').textContent = '💾 Pattern saved';
+}
+
+async function loadPattern(file){
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data.pattern || !Array.isArray(data.pattern)){
+      throw new Error('Invalid pattern file');
+    }
+    pushUndo();
+    const p = makeEmptyPattern();
+    for (let r = 0; r < ROWS; r++){
+      for (let s = 0; s < STEPS; s++){
+        if (data.pattern[r] && data.pattern[r][s]){
+          p[r][s] = {
+            on: !!data.pattern[r][s].on,
+            vel: typeof data.pattern[r][s].vel === 'number' ? data.pattern[r][s].vel : 0.8,
+          };
+        }
+      }
+    }
+    state.pattern = p;
+    if (data.bpm && $('drBpm')){
+      $('drBpm').value = data.bpm;
+      try { window.Orriphael.setBpm(data.bpm); } catch(e){}
+    }
+    renderSequencer();
+    autoSave();
+    $('drStatus').textContent = '✅ Pattern loaded';
+  } catch(e){
+    $('drStatus').textContent = '❌ ' + e.message;
+  }
+}
+
+// ============================================================
+// Boot
+// ============================================================
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
     if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
-    if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
-    else await window.Orriphael.init();
 
-    const drums = new OrriphaelInstruments.SpiralDrums();
-    const ROWS = 8, STEPS = 16;
-    const pattern = Array.from({length:ROWS}, () => new Array(STEPS).fill(false));
+    await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
 
-    const pads = drums.pads.slice(0, 16);
-    const pc = $('drPads');
-    pads.forEach((label, i) => {
-      const el = document.createElement('div');
-      el.className = 'dr-pad';
-      el.textContent = label;
-      const hit = () => {
-        drums.hit(i, null, 0.9);
-        el.classList.add('active');
-        setTimeout(() => el.classList.remove('active'), 120);
-      };
-      el.onmousedown = hit;
-      el.ontouchstart = e => { e.preventDefault(); hit(); };
-      pc.appendChild(el);
-    });
+    state.drums = new OrriphaelInstruments.SpiralDrums();
+    state.pattern = makeEmptyPattern();
 
-    const sc = $('drSeq');
-    for (let r = 0; r < ROWS; r++) {
-      const lbl = document.createElement('div');
-      lbl.className = 'dr-lbl';
-      lbl.textContent = pads[r];
-      sc.appendChild(lbl);
-      for (let s = 0; s < STEPS; s++) {
-        const cell = document.createElement('div');
-        cell.className = 'dr-cell';
-        cell.dataset.r = r;
-        cell.dataset.s = s;
-        cell.onclick = () => {
-          pattern[r][s] = !pattern[r][s];
-          cell.classList.toggle('active', pattern[r][s]);
-        };
-        sc.appendChild(cell);
-      }
-    }
+    // Load saved state
+    const hadSaved = autoLoad();
+    renderPads();
+    renderSequencer();
 
-    Orriphael.on('clock:16th', ({ step, time }) => {
-      for (let r = 0; r < ROWS; r++) if (pattern[r][step]) drums.hit(r, time, 0.9);
-      document.querySelectorAll('.dr-cell').forEach(c =>
-        c.classList.toggle('playing', parseInt(c.dataset.s) === step));
-    });
+    // Transport wiring
+    $('drPlay').onclick = () => {
+      try { window.Orriphael.play(); $('drStatus').textContent = '▶ Playing'; } catch(e){ fail(e.message); }
+    };
+    $('drStop').onclick = () => {
+      window.Orriphael.stop();
+      clearPlayingHighlights();
+      $('drStatus').textContent = 'Stopped';
+    };
+    $('drBpm').value = window.Orriphael.bpm || 90;
+    $('drBpm').oninput = (e) => {
+      const v = parseInt(e.target.value);
+      if (isNaN(v)) return;   // DR-C1: block NaN propagation
+      window.Orriphael.setBpm(Math.max(40, Math.min(240, v)));
+      autoSave();
+    };
+    $('drMetro').checked = !!window.Orriphael.metronome;
+    $('drMetro').onchange = (e) => { window.Orriphael.metronome = e.target.checked; };
 
-    $('drPlay').onclick = () => Orriphael.play();
-    $('drStop').onclick = () => Orriphael.stop();
-    $('drBpm').oninput = e => Orriphael.setBpm(parseInt(e.target.value));
-    $('drMetro').onchange = e => { Orriphael.metronome = e.target.checked; };
+    $('drPreset').onchange = (e) => {
+      if (e.target.value) applyPreset(e.target.value);
+      e.target.value = '';
+    };
+    $('drRandomize').onclick = randomize;
     $('drClear').onclick = () => {
-      for (let r = 0; r < ROWS; r++) pattern[r].fill(false);
-      document.querySelectorAll('.dr-cell').forEach(c => c.classList.remove('active'));
+      if (!confirm('Clear the entire pattern?')) return;
+      pushUndo();
+      state.pattern = makeEmptyPattern();
+      renderSequencer();
+      autoSave();
+      $('drStatus').textContent = '🗑 Cleared';
+    };
+    $('drSave').onclick = savePattern;
+    $('drFile').onchange = (e) => {
+      const f = e.target.files[0];
+      if (f) loadPattern(f);
+      e.target.value = '';
     };
 
-    loading.style.display = 'none';
-    main.style.display = 'block';
-  } catch (err) { fail(err.message); }
+    // Record
+    $('drRec').onclick = async () => {
+      if (!window.OrriphaelRecord){
+        $('drStatus').textContent = '⚠ Recorder not loaded';
+        return;
+      }
+      if (!state.recording){
+        const r = await OrriphaelRecord.start({ instrument: 'Drums', bpm: window.Orriphael.bpm });
+        if (!r.ok){ $('drStatus').textContent = '❌ ' + r.error; return; }
+        state.recording = true;
+        $('drRec').textContent = '⏹ Stop & Save';
+        $('drStatus').textContent = '🔴 Recording drums…';
+      } else {
+        const take = await OrriphaelRecord.stop();
+        state.recording = false;
+        $('drRec').textContent = '🔴 Record';
+        if (take){
+          $('drStatus').textContent = '✅ Saved: ' + take.name;
+          window.dispatchEvent(new Event('orriphael:take-added'));
+        }
+      }
+    };
+
+    // Sequencer toggle
+    $('drSeqToggle').onclick = () => {
+      state.showAuxRows = !state.showAuxRows;
+      renderSequencer();
+      autoSave();
+    };
+
+    // Clock listener
+    window.Orriphael.on('clock:16th', onClockTick);
+
+    // Keyboard
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.repeat) return;
+
+      if (e.code === 'Space'){
+        e.preventDefault();
+        if (window.Orriphael.isPlaying){
+          window.Orriphael.stop();
+          clearPlayingHighlights();
+          $('drStatus').textContent = 'Stopped';
+        } else {
+          window.Orriphael.play();
+          $('drStatus').textContent = '▶ Playing';
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){
+        e.preventDefault();
+        if (undo()) $('drStatus').textContent = '↶ Undo';
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){
+        e.preventDefault();
+        if (redo()) $('drStatus').textContent = '↷ Redo';
+        return;
+      }
+      if (e.key === 'Escape'){
+        window.Orriphael.stop();
+        clearPlayingHighlights();
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      const padIdx = PAD_KEYS.indexOf(key);
+      if (padIdx >= 0){
+        e.preventDefault();
+        try { state.drums.hit(padIdx, null, 0.9); } catch(ex){}
+        const padEl = document.querySelector('.dr-pad[data-pad="' + padIdx + '"]');
+        if (padEl){
+          padEl.classList.add('active');
+          setTimeout(() => padEl.classList.remove('active'), 100);
+        }
+      }
+    });
+
+    $('drLoading').style.display = 'none';
+    $('drMain').style.display = 'block';
+    $('drStatus').textContent = hadSaved
+      ? '✅ Restored last pattern'
+      : 'Ready — click pads or pick a preset';
+
+  } catch (err){ fail(err.message); }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

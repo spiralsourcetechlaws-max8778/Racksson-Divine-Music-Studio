@@ -40,6 +40,7 @@ MODULES = {
     'mastering': 'v2',
     'export_pro': 'v2',
     'lab': 'v2',
+    'drums': 'v2',
     'fx': 'v2',
     'instrumentals': 'v2',
     'analysis': 'v2',
@@ -289,7 +290,7 @@ def orriphael_lab():
                            default_category=request.args.get('cat', 'keys'))
 
 @app.route('/orriphael-drums')
-def orriphael_drums(): return render_template('orriphael-drums.html', title="Drums")
+def orriphael_drums(): return render_template('orriphael-drums.html', title="Drums V2")
 
 @app.route('/orriphael-dashboard')
 def orriphael_dashboard(): return render_template('orriphael-dashboard.html', title="Dashboard")
