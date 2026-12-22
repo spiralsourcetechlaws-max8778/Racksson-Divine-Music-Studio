@@ -41,6 +41,8 @@ MODULES = {
     'export_pro': 'v2',
 }
 
+APP_VERSION = '5.0.0'
+
 app = Flask(
     __name__,
     static_folder=os.path.join(BASE_DIR, 'static'),
@@ -48,6 +50,7 @@ app = Flask(
 )
 app.config.from_pyfile('config.py', silent=True)
 app.config.setdefault('HOST', '0.0.0.0')
+app.config.setdefault('APP_VERSION', APP_VERSION)
 app.config.setdefault('PORT', 8000)
 app.config.setdefault('DEBUG', False)
 app.config.setdefault('SECRET_KEY', os.environ.get('SECRET_KEY', 'orriphael-change-me'))
@@ -357,7 +360,15 @@ def diagnostics_page():
         from utils.diagnostics import run_full_check
         report = run_full_check()
     except Exception as e:
-        report = {'healthy': False, 'errors': [str(e)]}
+        report = {
+            'healthy': False,
+            'errors': [str(e)],
+            'checks': [],
+            'routes': [],
+            'templates': [],
+            'static': [],
+            'version': APP_VERSION,
+        }
     if request.args.get('json') == '1' or wants_json():
         return jsonify(report)
     return render_template('diagnostics.html', report=report)
