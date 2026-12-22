@@ -37,6 +37,7 @@ MODULES = {
     'midi': 'v1',
     'recorder': 'v1',
     'automation': 'v2',
+    'mastering': 'v2',
 }
 
 app = Flask(
@@ -305,7 +306,7 @@ def orriphael_starter_packs():
     return render_template('orriphael-starter-packs.html', packs=packs, title="Starter Packs")
 
 @app.route('/orriphael-mastering')
-def orriphael_mastering(): return render_template('orriphael-mastering.html', title="Mastering")
+def orriphael_mastering(): return render_template('orriphael-mastering.html', title="Mastering Console V2")
 
 @app.route('/orriphael-automation')
 def orriphael_automation(): return render_template('orriphael-automation.html', title="Automation V2")
