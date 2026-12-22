@@ -1,22 +1,25 @@
 {% extends "base.html" %}
 {% block head %}
+<title>Orriphael · Automation V2</title>
 <style>
 .au-wrap{max-width:1200px;margin:0 auto;padding:16px}
-.au-hero{text-align:center;padding:16px 0}
-.au-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
-.au-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.au-hero{text-align:center;padding:14px 0}
+.au-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px;font-size:1.5rem}
+.au-hero p{color:#a09a8c;margin:0;font-size:.88rem}
 .au-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
   padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
-.au-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;
-  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;padding:12px}
+.au-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;padding:10px 12px;align-items:center}
 .au-btn{padding:8px 16px;border-radius:20px;background:#1e1e2c;
   border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
-  transition:.15s;font-size:.8rem;min-height:38px}
+  transition:.15s;font-size:.8rem;min-height:36px}
 .au-btn:hover{border-color:var(--gold);color:var(--gold)}
 .au-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
   color:#0a0a0a;border:none;font-weight:700}
 .au-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
 .au-btn:disabled{opacity:.4;cursor:not-allowed}
+.au-dur{width:66px;padding:4px 6px;background:#0a0a12;border:1px solid #2a2a3a;
+  color:#e6e1d5;border-radius:5px;font-size:.78rem}
 .au-lanes{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .au-lane{background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
   padding:10px;transition:.15s}
@@ -24,6 +27,8 @@
 .au-lane-header{display:flex;justify-content:space-between;align-items:center;
   margin-bottom:6px;flex-wrap:wrap;gap:8px}
 .au-lane-name{color:var(--gold);font-weight:600;font-size:.85rem}
+.au-lane-name.unbound{color:#8a8478}
+.au-bound-dot{font-size:.7rem;margin-left:6px}
 .au-lane-value{color:#ffd966;font-family:monospace;font-size:.75rem}
 .au-lane-canvas{width:100%;height:80px;background:#0a0a12;border-radius:8px;
   border:1px solid #2a2a3a;cursor:crosshair;display:block}
@@ -33,19 +38,21 @@
 .au-mini:hover{border-color:var(--gold);color:var(--gold)}
 .au-mini.active{background:var(--gold);color:#000;border-color:var(--gold)}
 .au-status{color:#8a8478;text-align:center;font-family:monospace;
-  font-size:.85rem;margin-top:12px;min-height:22px}
-.au-presets{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  font-size:.82rem;margin-top:12px;min-height:20px}
+.au-presets{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;align-items:center}
 .au-preset{padding:6px 12px;border-radius:20px;background:#1e1e2c;
   border:1px solid #2a2a3a;color:#aaa;font-size:.75rem;font-weight:600;cursor:pointer}
 .au-preset:hover{border-color:var(--gold);color:var(--gold)}
+.au-target{color:var(--gold);font-family:monospace;font-size:.78rem;
+  padding:2px 8px;background:#0a0a12;border:1px solid #2a2a3a;border-radius:6px}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="au-wrap">
   <div class="au-hero">
-    <h1>📈 Automation Editor</h1>
-    <p>Draw curves · shape dynamics · schedule parameter changes over time</p>
+    <h1>📈 Automation V2</h1>
+    <p>Engine-synced curves · real audio bindings · playhead · duration control</p>
   </div>
 
   <div id="auError" class="au-error" style="display:none;"></div>
@@ -53,6 +60,9 @@
   <div class="au-toolbar">
     <button class="au-btn gold" id="auPlay">▶ Play with Automation</button>
     <button class="au-btn" id="auStop" disabled>⏹ Stop</button>
+    <label style="color:#aaa;font-size:.78rem;">Duration (s)
+      <input type="number" id="auDuration" class="au-dur" value="60" min="5" max="600">
+    </label>
     <button class="au-btn" id="auSave">💾 Save</button>
     <button class="au-btn" id="auLoad">📂 Load</button>
     <button class="au-btn" id="auExport">⬇ Export JSON</button>
@@ -60,7 +70,8 @@
   </div>
 
   <div class="au-presets">
-    <span style="color:#8a8478;font-size:.75rem;align-self:center;">Quick shapes:</span>
+    <span style="color:#8a8478;font-size:.75rem;">Quick shapes →</span>
+    <span class="au-target" id="auTarget">volume</span>
     <button class="au-preset" data-shape="buildUp">📈 Build-Up</button>
     <button class="au-preset" data-shape="fadeOut">📉 Fade-Out</button>
     <button class="au-preset" data-shape="wave">〰️ Wave</button>
@@ -75,28 +86,41 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/orriphael-automation.js') }}"></script>
+<script src="{{ url_for('static', filename='js/orriphael-automation-v2.js') }}"></script>
 <script>
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
 let engine = null;
 let autoMgr = null;
-let durationSec = 60;
-let activeLaneId = null;
+let activeLaneId = 'volume';
+
+function getDurationSec(){
+  const v = parseInt($('auDuration').value);
+  return isNaN(v) || v < 5 ? 60 : v;
+}
 
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('Engine not loaded');
-    if (!window.OrriphaelAutomation) throw new Error('Automation not loaded');
+    if (!window.OrriphaelAutomationV2) throw new Error('Automation V2 not loaded');
 
     await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
     engine = window.Orriphael;
-    autoMgr = window.Automation;
+    autoMgr = window.AutomationV2;
+
+    // AU-C4 fix: bind to engine (was never called in v1)
+    const info = autoMgr.bindToEngine(engine);
 
     buildLanes();
     wireToolbar();
-    $('auStatus').textContent = `Ready · ${autoMgr.getAllLanes().length} lanes · click canvas to add points`;
+    $('auStatus').textContent =
+      `Ready · ${autoMgr.getAllLanes().length} lanes ` +
+      `(${info.bound.length} bound · ${info.unbound.length} unbound) ` +
+      `· click canvas to add points`;
+
+    // Preserve selected lane across rebuilds
+    updateTargetDisplay();
   } catch(e){
     showError(e.message);
   }
@@ -105,28 +129,44 @@ async function boot(){
 function showError(msg){
   $('auError').style.display = 'block';
   $('auError').textContent = '⚠ ' + msg;
+  console.error('[AutoV2]', msg);
+}
+
+function updateTargetDisplay(){
+  $('auTarget').textContent = activeLaneId || 'volume';
 }
 
 function buildLanes(){
   const container = $('auLanes');
   container.innerHTML = '';
+  const durationSec = getDurationSec();
+
   autoMgr.getAllLanes().forEach(lane => {
+    const isBound = autoMgr.isBound(lane.id);
     const el = document.createElement('div');
-    el.className = 'au-lane';
+    el.className = 'au-lane' + (activeLaneId === lane.id ? ' active' : '');
     el.dataset.id = lane.id;
+
+    const dot = isBound
+      ? '<span class="au-bound-dot" style="color:#3ddc84;" title="Bound to audio node">●</span>'
+      : '<span class="au-bound-dot" style="color:#8a8478;" title="Not bound — no audible effect">○</span>';
+
     el.innerHTML = `
       <div class="au-lane-header">
         <div>
-          <div class="au-lane-name">${lane.name}</div>
-          <div class="au-lane-value" id="val-${lane.id}">${lane.lane.defaultValue} ${lane.unit}</div>
+          <div class="au-lane-name${isBound ? '' : ' unbound'}">${lane.name}${dot}</div>
+          <div class="au-lane-value" id="val-${lane.id}">
+            ${lane.lane.defaultValue} ${lane.unit}
+          </div>
         </div>
-        <button class="au-mini active" data-toggle="${lane.id}">Enabled</button>
+        <button class="au-mini active" data-toggle="${lane.id}">
+          ${lane.lane.enabled ? 'Enabled' : 'Disabled'}
+        </button>
       </div>
       <canvas class="au-lane-canvas" id="canvas-${lane.id}"
               width="800" height="80" data-lane="${lane.id}"></canvas>
       <div class="au-lane-tools">
         <button class="au-mini" data-clear="${lane.id}">🗑 Clear</button>
-        <button class="au-mini" data-snap="${lane.id}">📐 Snap</button>
         <button class="au-mini" data-select="${lane.id}">🎯 Focus</button>
       </div>
     `;
@@ -134,6 +174,7 @@ function buildLanes(){
     drawLane(lane);
     wireLaneEvents(lane);
   });
+  updateTargetDisplay();
 }
 
 function wireLaneEvents(lane){
@@ -146,18 +187,27 @@ function wireLaneEvents(lane){
     lane.lane.enabled = !lane.lane.enabled;
     toggle.classList.toggle('active', lane.lane.enabled);
     toggle.textContent = lane.lane.enabled ? 'Enabled' : 'Disabled';
+    // Reset to default when disabled
+    if (!lane.lane.enabled){
+      const target = autoMgr.bindings.get(lane.id);
+      if (target && target instanceof AudioParam){
+        try { target.setTargetAtTime(lane.lane.defaultValue, target.context.currentTime, 0.05); } catch(e){}
+      }
+    }
     drawLane(lane);
   };
 
   clear.onclick = () => {
     lane.lane.clear();
     drawLane(lane);
+    $(`val-${lane.id}`).textContent = lane.lane.defaultValue + ' ' + lane.unit;
   };
 
   select.onclick = () => {
     document.querySelectorAll('.au-lane').forEach(el => el.classList.remove('active'));
     canvas.closest('.au-lane').classList.add('active');
     activeLaneId = lane.id;
+    updateTargetDisplay();
   };
 
   // Click to add point
@@ -165,6 +215,7 @@ function wireLaneEvents(lane){
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = 1 - (e.clientY - rect.top) / rect.height;
+    const durationSec = getDurationSec();
     const time = x * durationSec;
     const value = lane.min + y * (lane.max - lane.min);
     lane.lane.addPoint(time, value, 'linear');
@@ -178,7 +229,7 @@ function wireLaneEvents(lane){
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = 1 - (e.clientY - rect.top) / rect.height;
-    // Find closest point within tolerance
+    const durationSec = getDurationSec();
     let best = -1, bestDist = Infinity;
     lane.lane.points.forEach((p, i) => {
       const px = p.time / durationSec;
@@ -194,6 +245,7 @@ function wireLaneEvents(lane){
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = 1 - (e.clientY - rect.top) / rect.height;
+    const durationSec = getDurationSec();
     const pt = lane.lane.points[dragIdx];
     if (pt){
       pt.time = Math.max(0, Math.min(durationSec, x * durationSec));
@@ -211,6 +263,7 @@ function wireLaneEvents(lane){
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = 1 - (e.clientY - rect.top) / rect.height;
+    const durationSec = getDurationSec();
     let best = -1, bestDist = Infinity;
     lane.lane.points.forEach((p, i) => {
       const px = p.time / durationSec;
@@ -230,11 +283,11 @@ function drawLane(lane){
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  const durationSec = getDurationSec();
 
   ctx.fillStyle = '#0a0a12';
   ctx.fillRect(0, 0, W, H);
 
-  // Grid
   ctx.strokeStyle = '#2a2a3a';
   ctx.lineWidth = 1;
   for (let i = 1; i < 8; i++){
@@ -248,7 +301,6 @@ function drawLane(lane){
     return;
   }
 
-  // Curve
   if (lane.lane.points.length > 0){
     ctx.strokeStyle = '#d4af37';
     ctx.lineWidth = 2;
@@ -261,7 +313,6 @@ function drawLane(lane){
     }
     ctx.stroke();
 
-    // Fill under curve
     ctx.lineTo(W, H);
     ctx.lineTo(0, H);
     ctx.closePath();
@@ -271,7 +322,6 @@ function drawLane(lane){
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Points
     pts.forEach(p => {
       const x = (p.time / durationSec) * W;
       const y = H - ((p.value - lane.min) / (lane.max - lane.min)) * H;
@@ -284,31 +334,48 @@ function drawLane(lane){
       ctx.stroke();
     });
   }
+
+  // Playhead (v2 addition)
+  if (autoMgr && autoMgr.isPlaying){
+    const posSec = autoMgr.getPositionSec();
+    const phX = (posSec / durationSec) * W;
+    ctx.strokeStyle = '#ff5a5a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(phX, 0);
+    ctx.lineTo(phX, H);
+    ctx.stroke();
+  }
 }
 
 function wireToolbar(){
-  $('auPlay').onclick = async () => {
+  $('auDuration').onchange = () => {
+    autoMgr.getAllLanes().forEach(lane => drawLane(lane));
+  };
+
+  $('auPlay').onclick = () => {
     try {
-      await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
-
-      // Bind automation to engine
-      autoMgr.bind('volume', engine.master ? engine.master.gain : null);
-
-      // Apply automation
+      const durationSec = getDurationSec();
       autoMgr.start(durationSec);
-
       $('auPlay').disabled = true;
       $('auStop').disabled = false;
-      $('auStatus').textContent = '▶ Playing automation · timeline advancing…';
+      $('auStatus').textContent = '▶ Playing automation · engine clock advancing…';
 
-      // Update UI values during playback
-      autoMgr.onTick = (laneId, value, t) => {
+      // onTick callback — updates per-lane value readouts
+      autoMgr.onTick = (laneId, value) => {
         const lane = autoMgr.getLane(laneId);
-        if (lane){
-          const el = $(`val-${laneId}`);
-          if (el) el.textContent = value.toFixed(1) + ' ' + lane.unit;
-        }
+        if (!lane) return;
+        const el = $(`val-${laneId}`);
+        if (el) el.textContent = value.toFixed(1) + ' ' + (lane.unit || '');
       };
+
+      // Redraw loop for playhead
+      const redraw = () => {
+        if (!autoMgr.isPlaying) return;
+        autoMgr.getAllLanes().forEach(lane => drawLane(lane));
+        requestAnimationFrame(redraw);
+      };
+      redraw();
     } catch(e){
       showError('Play failed: ' + e.message);
     }
@@ -318,17 +385,23 @@ function wireToolbar(){
     autoMgr.stop();
     $('auPlay').disabled = false;
     $('auStop').disabled = true;
-    $('auStatus').textContent = 'Stopped';
+    $('auStatus').textContent = 'Stopped · nodes reset to defaults';
+    autoMgr.getAllLanes().forEach(lane => {
+      drawLane(lane);
+      const el = $(`val-${lane.id}`);
+      if (el) el.textContent = lane.lane.defaultValue + ' ' + (lane.unit || '');
+    });
   };
 
   $('auSave').onclick = () => {
     autoMgr.saveToStorage();
-    $('auStatus').textContent = '✅ Saved to browser storage';
+    $('auStatus').textContent = '✅ Saved to browser storage (v2 key)';
   };
 
   $('auLoad').onclick = () => {
     try {
-      const raw = localStorage.getItem('orriphael-automation-v1');
+      let raw = localStorage.getItem('orriphael-automation-v2');
+      if (!raw) raw = localStorage.getItem('orriphael-automation-v1');
       if (!raw){ $('auStatus').textContent = 'No saved automation'; return; }
       autoMgr.deserialize(JSON.parse(raw));
       buildLanes();
@@ -339,7 +412,8 @@ function wireToolbar(){
   };
 
   $('auExport').onclick = () => {
-    const blob = new Blob([JSON.stringify(autoMgr.serialize(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(autoMgr.serialize(), null, 2)],
+                          { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `automation_${Date.now()}.json`;
@@ -362,22 +436,30 @@ function wireToolbar(){
       const lane = autoMgr.getLane(targetLaneId);
       if (!lane) return;
 
+      const durationSec = getDurationSec();
       const laneData = lane.lane;
-      if (shape === 'buildUp') OrriphaelAutomation.ShapePresets.buildUp(laneData, durationSec);
-      else if (shape === 'fadeOut') OrriphaelAutomation.ShapePresets.fadeOut(laneData, durationSec);
-      else if (shape === 'wave') OrriphaelAutomation.ShapePresets.wave(laneData, durationSec, 4);
-      else if (shape === 'stepLadder') OrriphaelAutomation.ShapePresets.stepLadder(laneData, durationSec, 8);
-      else if (shape === 'random') OrriphaelAutomation.ShapePresets.random(laneData, durationSec, 12);
+      if (shape === 'buildUp')    OrriphaelAutomationV2.ShapePresets.buildUp(laneData, durationSec);
+      else if (shape === 'fadeOut')   OrriphaelAutomationV2.ShapePresets.fadeOut(laneData, durationSec);
+      else if (shape === 'wave')      OrriphaelAutomationV2.ShapePresets.wave(laneData, durationSec, 4);
+      else if (shape === 'stepLadder') OrriphaelAutomationV2.ShapePresets.stepLadder(laneData, durationSec, 8);
+      else if (shape === 'random')    OrriphaelAutomationV2.ShapePresets.random(laneData, durationSec, 12);
 
       drawLane(lane);
-      $('auStatus').textContent = `✨ Applied "${shape}" to ${lane.name}`;
+      const boundNote = autoMgr.isBound(targetLaneId)
+        ? ''
+        : ' ⚠ (unbound lane — no audible effect)';
+      $('auStatus').textContent =
+        `✨ Applied "${shape}" to ${lane.name}${boundNote}`;
     };
   });
 }
 
-if (document.readyState === 'loading'){
-  document.addEventListener('DOMContentLoaded', boot);
-} else boot();
+function init(){
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}
+init();
 })();
 </script>
 {% endblock %}

@@ -36,6 +36,7 @@ MODULES = {
     'piano_roll': 'v2',
     'midi': 'v1',
     'recorder': 'v1',
+    'automation': 'v2',
 }
 
 app = Flask(
@@ -307,7 +308,7 @@ def orriphael_starter_packs():
 def orriphael_mastering(): return render_template('orriphael-mastering.html', title="Mastering")
 
 @app.route('/orriphael-automation')
-def orriphael_automation(): return render_template('orriphael-automation.html', title="Automation")
+def orriphael_automation(): return render_template('orriphael-automation.html', title="Automation V2")
 
 @app.route('/orriphael-analysis')
 def orriphael_analysis(): return render_template('orriphael-analysis.html', title="Analysis")
