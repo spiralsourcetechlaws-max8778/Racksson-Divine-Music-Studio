@@ -1,75 +1,137 @@
 {% extends "base.html" %}
 {% block head %}
+<title>Orriphael · Instrument Lab V2</title>
 <style>
 .lab-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.lab-hero{text-align:center;padding:10px 0}
+.lab-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px}
+.lab-hero p{text-align:center;color:#aaa;margin:0 0 16px;font-size:.88rem}
+.lab-search-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.lab-search{flex:1;min-width:200px;padding:10px 14px;border-radius:12px;
+  background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  font-size:.9rem;outline:none}
+.lab-search:focus{border-color:var(--gold)}
+.lab-search-clear{padding:10px 14px;border-radius:12px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#aaa;cursor:pointer;font-size:.8rem;
+  font-weight:600;min-height:42px}
+.lab-search-clear:hover{border-color:var(--gold);color:var(--gold)}
 .lab-cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.lab-cat{padding:8px 14px;border-radius:24px;background:#14141e;border:1px solid #2a2a3a;
-  color:#aaa;cursor:pointer;font-size:.85rem;transition:.15s;white-space:nowrap}
+.lab-cat{padding:8px 14px;border-radius:24px;background:#14141e;
+  border:1px solid #2a2a3a;color:#aaa;cursor:pointer;font-size:.85rem;
+  transition:.15s;white-space:nowrap}
 .lab-cat:hover{border-color:var(--gold);color:#ffd966}
 .lab-cat.active{background:var(--gold);color:#000;font-weight:700;border-color:var(--gold)}
+.lab-cat.recent{border-color:#7b8fff;color:#7b8fff}
+.lab-cat.recent.active{background:#7b8fff;color:#000;border-color:#7b8fff}
 .lab-info{color:var(--gold);font-family:'Cinzel Decorative',serif;font-size:1.05rem;
   margin:0;flex:1;min-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab-presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px;padding:4px;
   max-height:130px;overflow-y:auto}
-.lab-preset{padding:5px 12px;border-radius:16px;background:#0a0a12;border:1px solid #2a2a3a;
-  color:#aaa;cursor:pointer;font-size:.75rem;transition:.1s;white-space:nowrap}
+.lab-preset{padding:5px 12px;border-radius:16px;background:#0a0a12;
+  border:1px solid #2a2a3a;color:#aaa;cursor:pointer;font-size:.75rem;
+  transition:.1s;white-space:nowrap}
 .lab-preset:hover{border-color:#d4af37;color:#ffd966}
 .lab-preset.active{background:rgba(212,175,55,0.2);border-color:var(--gold);
   color:var(--gold);font-weight:600}
+.lab-search-results{display:flex;flex-direction:column;gap:4px;margin-bottom:16px;
+  max-height:260px;overflow-y:auto;border:1px solid #2a2a3a;
+  border-radius:12px;padding:6px;background:#0a0a12}
+.lab-search-item{padding:8px 12px;border-radius:8px;cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:.82rem;color:#c8c1b2;border:1px solid transparent}
+.lab-search-item:hover{background:#1a1a28;border-color:var(--gold);color:var(--gold)}
+.lab-search-item .cat-tag{color:#8a8478;font-size:.7rem;
+  background:#14141e;padding:2px 8px;border-radius:10px}
+.lab-search-empty{padding:20px;text-align:center;color:#666;font-size:.85rem}
 .lab-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;
   background:#14141e;padding:12px 16px;border-radius:14px;
   border:1px solid #2a2a3a;margin-bottom:14px}
-.lab-status{color:#8a8478;font-size:.8rem}
+.lab-ctrl-label{color:#aaa;font-size:.82rem;display:flex;align-items:center;gap:6px}
+.lab-status{color:#8a8478;font-size:.8rem;font-family:monospace}
 #kbd{min-height:170px;overflow-x:auto;padding-bottom:8px}
-.lab-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
-  border-radius:12px;margin:12px 0;font-family:'JetBrains Mono',monospace;
-  font-size:.8rem;white-space:pre-wrap}
+.lab-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:'JetBrains Mono',monospace;font-size:.8rem;white-space:pre-wrap}
 .lab-loading{text-align:center;padding:40px 20px;color:#8a8478}
 .lab-rec-row{display:flex;gap:12px;justify-content:center;align-items:center;
   margin:14px 0;flex-wrap:wrap}
 .lab-rec-btn{padding:10px 22px;border-radius:40px;border:1px solid #2a2a3a;
-  background:#1e1e2c;color:#e6e1d5;cursor:pointer;font-weight:600;font-size:.9rem;transition:.15s}
+  background:#1e1e2c;color:#e6e1d5;cursor:pointer;font-weight:600;
+  font-size:.9rem;transition:.15s}
 .lab-rec-btn:hover{border-color:var(--gold);color:var(--gold)}
 .lab-rec-btn.recording{background:#c0392b;border-color:#c0392b;color:#fff;
   animation:opPulse 1.5s infinite}
 .lab-rec-status{color:#8a8478;font-size:.8rem;font-family:'JetBrains Mono',monospace}
-.lab-footer{text-align:center;margin-top:16px;color:#8a8478;font-size:.8rem;line-height:1.7}
+.lab-midi-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  background:#14141e;padding:10px 14px;border-radius:12px;
+  border:1px solid #2a2a3a;margin-bottom:14px}
+.lab-midi-btn{padding:6px 14px;border-radius:18px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;cursor:pointer;font-weight:600;
+  font-size:.78rem;min-height:32px}
+.lab-midi-btn:hover{border-color:var(--gold);color:var(--gold)}
+.lab-midi-btn:disabled{opacity:.5;cursor:not-allowed}
+.lab-midi-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:6px 10px;font-size:.8rem;min-width:180px}
+.lab-footer{text-align:center;margin-top:16px;color:#8a8478;
+  font-size:.8rem;line-height:1.7}
 .lab-footer strong{color:var(--gold)}
+.lab-countin-input{width:56px;padding:5px 8px;background:#0a0a12;
+  border:1px solid #2a2a3a;color:#e6e1d5;border-radius:6px;font-size:.8rem}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="lab-wrap">
-  <h1 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;margin:0 0 4px;">
-    🎹 Instrument Lab
-  </h1>
-  <p style="text-align:center;color:#aaa;margin:0 0 20px;">
-    <span id="labTotalCount">—</span> engines · live synthesis · unified keyboard
-  </p>
+  <div class="lab-hero">
+    <h1>🎹 Instrument Lab V2</h1>
+    <p><span id="labTotalCount">—</span> engines · search · MIDI · count-in · recents</p>
+  </div>
 
   <div id="labError" class="lab-error" style="display:none;"></div>
   <div id="labLoading" class="lab-loading">⏳ Loading instrument engine…</div>
 
   <div id="labMain" style="display:none;">
+    <div class="lab-search-row">
+      <input id="labSearch" class="lab-search" type="text"
+             placeholder="🔍 Search all instruments (try: piano, kalimba, 808, saw…)"
+             autocomplete="off">
+      <button id="labSearchClear" class="lab-search-clear" style="display:none;">✕ Clear</button>
+    </div>
+
     <div class="lab-cats" id="labCats"></div>
+    <div class="lab-search-results" id="labSearchResults" style="display:none;"></div>
+
     <div class="lab-controls">
       <span class="lab-info" id="labCurrentName">—</span>
-      <label style="color:#aaa;font-size:.85rem;display:flex;align-items:center;gap:6px;">
-        Vol
+      <label class="lab-ctrl-label">Vol
         <input type="range" id="labVol" min="0" max="1.2" step="0.01" value="0.7" style="width:90px;">
       </label>
-      <label style="color:#aaa;font-size:.85rem;display:flex;align-items:center;gap:6px;">
-        Oct
-        <input type="number" id="labOct" min="1" max="7" value="4" style="width:52px;">
+      <label class="lab-ctrl-label">Oct
+        <input type="number" id="labOct" min="1" max="7" value="4" style="width:52px;background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;border-radius:6px;padding:3px 6px;">
       </label>
       <span class="lab-status" id="labStatus">Ready</span>
     </div>
+
     <div class="lab-presets" id="labPresets"></div>
+
+    <div class="lab-midi-row">
+      <button id="labMidiEnable" class="lab-midi-btn">🎹 Enable MIDI</button>
+      <select id="labMidiSelect" class="lab-midi-select">
+        <option value="">— MIDI device —</option>
+      </select>
+      <span class="lab-status" id="labMidiStatus">MIDI inactive</span>
+    </div>
+
     <div id="kbd"></div>
+
     <div class="lab-rec-row">
       <button class="lab-rec-btn" id="labRecBtn">🔴 Record this instrument</button>
+      <label class="lab-ctrl-label" style="color:#aaa;font-size:.8rem;">Count-in
+        <input type="number" id="labCountIn" class="lab-countin-input" min="0" max="8" value="0">
+      </label>
       <span class="lab-rec-status" id="labRecStatus">Not recording</span>
     </div>
+
     <div class="lab-footer">
       Play: <strong>A W S E D F T G Y H U J K</strong> ·
       Octave: <strong>Z / X</strong> ·
@@ -86,13 +148,26 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/orriphael-midi.js') }}"></script>
 <script>
+const DEFAULT_CATEGORY = {{ (default_category or 'keys')|tojson }};
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
 const errBox = $('labError'), loading = $('labLoading'), main = $('labMain');
 
-const state = { instrument:null, category:'keys', name:'Grand Piano', kb:null, recActive:false };
+const RECENTS_KEY = 'orriphael.lab.recents';
+const MAX_RECENTS = 8;
+
+const state = {
+  instrument: null,
+  category: 'keys',
+  name: 'Grand Piano',
+  kb: null,
+  recActive: false,
+  CATS: [],
+  searchActive: false,
+};
 
 function showError(msg){
   console.error('[Lab]', msg);
@@ -116,25 +191,40 @@ function waitFor(check, name, ms = 6000){
   });
 }
 
+// ============================================================
+// Recents (localStorage)
+// ============================================================
+function getRecents(){
+  try {
+    const raw = localStorage.getItem(RECENTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e){ return []; }
+}
+function pushRecent(cat, name){
+  try {
+    const list = getRecents().filter(r => !(r.cat === cat && r.name === name));
+    list.unshift({ cat, name, ts: Date.now() });
+    localStorage.setItem(RECENTS_KEY, JSON.stringify(list.slice(0, MAX_RECENTS)));
+  } catch(e){}
+}
+
+// ============================================================
+// Boot
+// ============================================================
 async function boot(){
   try {
-    // 1. Guard dependency presence
     if (!window.SoundFeedback)        throw new Error('sound-feedback.js not loaded');
     if (!window.Orriphael)            throw new Error('orriphael-engine.js not loaded');
     if (!window.OrriphaelKeyboard)    throw new Error('orriphael-keyboard.js not loaded');
     if (!window.OrriphaelInstruments) throw new Error('orriphael-instruments.js not loaded');
 
-    // 2. Wait for registry
     await waitFor(() => window.OrriphaelInstruments.KEYS, 'instrument library', 4000);
 
-    // 3. Init audio — never hangs now
     if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
     else await window.Orriphael.init();
 
-    // 4. Extra instruments — wait briefly
     await new Promise(r => setTimeout(r, 200));
 
-    // 5. Launch
     startLab();
     showMain();
   } catch (err) {
@@ -142,6 +232,9 @@ async function boot(){
   }
 }
 
+// ============================================================
+// Main Lab
+// ============================================================
 function startLab(){
   const I = window.OrriphaelInstruments;
   const ALL_CATS = [
@@ -158,79 +251,237 @@ function startLab(){
   ];
   const CATS = ALL_CATS.filter(c => c.names.length > 0);
   if (!CATS.length) throw new Error('No instrument categories available');
+  state.CATS = CATS;
 
   const total = CATS.reduce((s, c) => s + c.names.length, 0);
   $('labTotalCount').textContent = total;
 
+  // LAB-CRITICAL-1 fix: read Jinja default_category from route
   const params = new URLSearchParams(location.search);
-  let category = params.get('cat') || CATS[0].id;
+  let category = params.get('cat') || DEFAULT_CATEGORY || CATS[0].id;
   if (!CATS.find(c => c.id === category)) category = CATS[0].id;
-  let name = params.get('name') || CATS.find(c => c.id === category).names[0];
+
+  // LAB-H1 fix: validate name against category
+  const catObj = CATS.find(c => c.id === category);
+  let name = params.get('name') || catObj.names[0];
+  if (!catObj.names.includes(name)) name = catObj.names[0];
 
   state.category = category;
   state.name = name;
 
   state.kb = new OrriphaelKeyboard({ containerId: 'kbd', instrument: null, octave: 4 });
 
+  // ============================================================
+  // Render category tabs
+  // ============================================================
   function renderCats(){
-    const c = $('labCats'); c.innerHTML = '';
+    const c = $('labCats');
+    c.innerHTML = '';
+
+    // Recents tab (LAB-MED-1)
+    const recents = getRecents();
+    if (recents.length){
+      const recEl = document.createElement('div');
+      recEl.className = 'lab-cat recent' + (state.category === '__recents' ? ' active' : '');
+      recEl.textContent = '🕐 Recent';
+      recEl.title = 'Recently played instruments';
+      recEl.onclick = () => {
+        if (window.SoundFeedback) SoundFeedback.click(0.15, 0.04);
+        state.category = '__recents';
+        renderCats();
+        renderPresets();
+      };
+      c.appendChild(recEl);
+    }
+
     CATS.forEach(cat => {
       const el = document.createElement('div');
-      el.className = 'lab-cat' + (cat.id === category ? ' active' : '');
+      el.className = 'lab-cat' + (cat.id === state.category ? ' active' : '');
       el.textContent = cat.label;
       el.onclick = () => {
         if (window.SoundFeedback) SoundFeedback.click(0.15, 0.04);
-        category = cat.id;
-        name = cat.names[0];
+        state.category = cat.id;
+        state.name = cat.names[0];
         updateURL(); rebuild();
       };
       c.appendChild(el);
     });
   }
 
+  // ============================================================
+  // Render presets
+  // ============================================================
   function renderPresets(){
-    const p = $('labPresets'); p.innerHTML = '';
-    const cat = CATS.find(x => x.id === category);
+    const p = $('labPresets');
+    p.innerHTML = '';
+
+    if (state.category === '__recents'){
+      const recents = getRecents();
+      if (!recents.length){
+        p.innerHTML = '<span style="color:#666;font-size:.8rem;padding:6px 12px;">No recent instruments yet — pick one to start</span>';
+        return;
+      }
+      recents.forEach(r => {
+        const catObj = CATS.find(c => c.id === r.cat);
+        const label = (catObj ? catObj.label : r.cat) + ' · ' + r.name;
+        const el = document.createElement('div');
+        el.className = 'lab-preset' + (r.cat === state.category && r.name === state.name ? ' active' : '');
+        el.textContent = label;
+        el.onclick = () => {
+          if (window.SoundFeedback) SoundFeedback.click(0.2, 0.04);
+          state.category = r.cat;
+          state.name = r.name;
+          updateURL(); rebuild();
+        };
+        p.appendChild(el);
+      });
+      return;
+    }
+
+    const cat = CATS.find(x => x.id === state.category);
+    if (!cat) return;
     cat.names.forEach(n => {
       const el = document.createElement('div');
-      el.className = 'lab-preset' + (n === name ? ' active' : '');
+      el.className = 'lab-preset' + (n === state.name ? ' active' : '');
       el.textContent = n;
       el.onclick = () => {
         if (window.SoundFeedback) SoundFeedback.click(0.2, 0.04);
-        name = n; updateURL(); rebuild();
+        state.name = n;
+        pushRecent(state.category, n);
+        updateURL(); rebuild();
       };
       p.appendChild(el);
     });
   }
 
+  // ============================================================
+  // Build instrument
+  // ============================================================
   function buildInstrument(){
-    if (state.instrument && state.instrument.dispose) {
+    if (state.category === '__recents'){
+      $('labCurrentName').textContent = '🕐 Recent';
+      $('labStatus').textContent = 'Pick a recent instrument';
+      return;
+    }
+
+    if (state.instrument && state.instrument.dispose){
       try { state.instrument.dispose(); } catch(e){}
     }
     state.instrument = null;
-    try { state.instrument = I.create(category, name); }
+
+    try { state.instrument = I.create(state.category, state.name); }
     catch(e){ console.error('create failed', e); }
 
-    if (!state.instrument) {
-      $('labCurrentName').textContent = '⚠ Failed: ' + name;
+    if (!state.instrument){
+      $('labCurrentName').textContent = '⚠ Failed: ' + state.name;
       $('labStatus').textContent = 'error';
       return;
     }
-    if (state.instrument.setVolume)
+    if (state.instrument.setVolume){
       state.instrument.setVolume(parseFloat($('labVol').value));
+    }
     state.kb.setInstrument(state.instrument);
-    $('labCurrentName').textContent = '▸ ' + name;
+    $('labCurrentName').textContent = '▸ ' + state.name;
     $('labStatus').textContent = '✓ Ready';
+
+    // MIDI sync
+    if (window.OrriphaelMIDI && window.OrriphaelMIDI.enabled){
+      try { OrriphaelMIDI.setInstrument(state.instrument); } catch(e){}
+    }
   }
 
-  function rebuild(){ renderCats(); renderPresets(); buildInstrument(); }
+  function rebuild(){
+    renderCats(); renderPresets(); buildInstrument();
+  }
+
   function updateURL(){
+    if (state.category === '__recents') return;
     const u = new URL(location.href);
-    u.searchParams.set('cat', category);
-    u.searchParams.set('name', name);
+    u.searchParams.set('cat', state.category);
+    u.searchParams.set('name', state.name);
     history.replaceState(null, '', u);
   }
 
+  // ============================================================
+  // Search (LAB-H4)
+  // ============================================================
+  function searchAll(query){
+    const q = (query || '').toLowerCase().trim();
+    if (!q) return [];
+    const out = [];
+    CATS.forEach(cat => {
+      cat.names.forEach(n => {
+        if (n.toLowerCase().includes(q)) out.push({ catId: cat.id, catLabel: cat.label, name: n });
+      });
+    });
+    return out;
+  }
+
+  let searchTimer = null;
+  $('labSearch').oninput = (e) => {
+    clearTimeout(searchTimer);
+    const q = e.target.value;
+    searchTimer = setTimeout(() => {
+      if (!q.trim()){
+        state.searchActive = false;
+        $('labSearchResults').style.display = 'none';
+        $('labSearchClear').style.display = 'none';
+        $('labCats').style.display = '';
+        $('labPresets').style.display = '';
+        return;
+      }
+      state.searchActive = true;
+      $('labCats').style.display = 'none';
+      $('labPresets').style.display = 'none';
+      $('labSearchResults').style.display = 'flex';
+      $('labSearchClear').style.display = '';
+      renderSearchResults(q);
+    }, 120);
+  };
+
+  $('labSearchClear').onclick = () => {
+    $('labSearch').value = '';
+    $('labSearch').dispatchEvent(new Event('input'));
+  };
+
+  function renderSearchResults(query){
+    const box = $('labSearchResults');
+    box.innerHTML = '';
+    const results = searchAll(query);
+    if (!results.length){
+      box.innerHTML = '<div class="lab-search-empty">No instruments match "' + query + '"</div>';
+      return;
+    }
+    results.slice(0, 50).forEach(r => {
+      const el = document.createElement('div');
+      el.className = 'lab-search-item';
+      el.innerHTML = '<span>🎹 ' + r.name + '</span><span class="cat-tag">' + r.catLabel + '</span>';
+      el.onclick = () => {
+        state.category = r.catId;
+        state.name = r.name;
+        pushRecent(r.catId, r.name);
+        $('labSearch').value = '';
+        state.searchActive = false;
+        $('labSearchResults').style.display = 'none';
+        $('labSearchClear').style.display = 'none';
+        $('labCats').style.display = '';
+        $('labPresets').style.display = '';
+        updateURL();
+        rebuild();
+      };
+      box.appendChild(el);
+    });
+    if (results.length > 50){
+      const more = document.createElement('div');
+      more.className = 'lab-search-empty';
+      more.textContent = '… and ' + (results.length - 50) + ' more — refine your search';
+      box.appendChild(more);
+    }
+  }
+
+  // ============================================================
+  // Volume / Octave
+  // ============================================================
   $('labVol').oninput = e => {
     if (state.instrument && state.instrument.setVolume)
       state.instrument.setVolume(parseFloat(e.target.value));
@@ -240,24 +491,76 @@ function startLab(){
     if (!isNaN(o)) state.kb.setOctave(o);
   };
 
-  // Record button
+  // ============================================================
+  // MIDI (LAB-H3)
+  // ============================================================
+  $('labMidiEnable').onclick = async () => {
+    if (!window.OrriphaelMIDI){
+      $('labMidiStatus').textContent = '⚠ MIDI module not loaded';
+      return;
+    }
+    try {
+      $('labMidiStatus').textContent = '⏳ Requesting MIDI access…';
+      const devices = await OrriphaelMIDI.init();
+      const sel = $('labMidiSelect');
+      sel.innerHTML = '';
+      if (!devices.inputs.length){
+        sel.innerHTML = '<option value="">— no MIDI devices —</option>';
+        $('labMidiStatus').textContent = 'No MIDI devices found — connect a controller';
+        return;
+      }
+      devices.inputs.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.name || d.id;
+        sel.appendChild(opt);
+      });
+      if (state.instrument){
+        OrriphaelMIDI.setInstrument(state.instrument);
+      }
+      $('labMidiEnable').textContent = '✅ MIDI Enabled';
+      $('labMidiEnable').disabled = true;
+      $('labMidiStatus').textContent = '✅ ' + devices.inputs.length + ' input(s) · ' + devices.outputs.length + ' output(s)';
+    } catch(e) {
+      $('labMidiStatus').textContent = '❌ MIDI: ' + e.message;
+      console.error('[Lab MIDI]', e);
+    }
+  };
+
+  $('labMidiSelect').onchange = (e) => {
+    if (window.OrriphaelMIDI && e.target.value){
+      OrriphaelMIDI.connectInput(e.target.value);
+      $('labMidiStatus').textContent = '✓ Connected';
+      if (state.instrument) OrriphaelMIDI.setInstrument(state.instrument);
+    }
+  };
+
+  // ============================================================
+  // Record button (with count-in)
+  // ============================================================
   const recBtn = $('labRecBtn'), recStatus = $('labRecStatus');
   recBtn.onclick = async () => {
-    if (!window.OrriphaelRecord) { recStatus.textContent = '⚠ Recorder not loaded'; return; }
+    if (!window.OrriphaelRecord){ recStatus.textContent = '⚠ Recorder not loaded'; return; }
     if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
     if (!state.recActive) {
-      const r = await OrriphaelRecord.start({ instrument: name, bpm: window.Orriphael.bpm });
-      if (!r.ok) { recStatus.textContent = '❌ ' + (r.error || 'failed'); return; }
+      const countIn = parseInt($('labCountIn').value) || 0;
+      const r = await OrriphaelRecord.start({
+        instrument: state.name,
+        bpm: window.Orriphael.bpm,
+        countIn: countIn
+      });
+      if (!r.ok){ recStatus.textContent = '❌ ' + (r.error || 'failed'); return; }
       state.recActive = true;
       recBtn.classList.add('recording');
       recBtn.textContent = '⏹ Stop & Save Take';
-      recStatus.textContent = '🔴 Recording ' + name + '…';
+      recStatus.textContent = '🔴 Recording ' + state.name +
+        (countIn > 0 ? ' (count-in ' + countIn + ' beats)' : '') + '…';
     } else {
       const take = await OrriphaelRecord.stop();
       state.recActive = false;
       recBtn.classList.remove('recording');
       recBtn.textContent = '🔴 Record this instrument';
-      if (take) {
+      if (take){
         recStatus.textContent = '✅ Saved: ' + take.name;
         window.dispatchEvent(new Event('orriphael:take-added'));
       } else recStatus.textContent = 'Stopped';
@@ -268,11 +571,14 @@ function startLab(){
     if (e.key === 'Escape') state.kb.allNotesOff();
   });
 
+  // Initial render
   rebuild();
-  console.log('[Lab] Ready —', category, '/', name, '·', total, 'instruments');
+  // Auto-record initial instrument in recents
+  pushRecent(state.category, state.name);
+  console.log('[Lab V2] Ready —', state.category, '/', state.name, '·', total, 'instruments');
 }
 
-if (document.readyState === 'loading') {
+if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', boot);
 } else boot();
 })();

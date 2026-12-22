@@ -39,6 +39,7 @@ MODULES = {
     'automation': 'v2',
     'mastering': 'v2',
     'export_pro': 'v2',
+    'lab': 'v2',
     'fx': 'v2',
     'instrumentals': 'v2',
     'analysis': 'v2',
@@ -284,7 +285,7 @@ def orriphael_fx(): return render_template('orriphael-fx.html', title="FX Rack V
 
 @app.route('/orriphael-lab')
 def orriphael_lab():
-    return render_template('orriphael-lab.html', title="Instrument Lab",
+    return render_template('orriphael-lab.html', title="Instrument Lab V2",
                            default_category=request.args.get('cat', 'keys'))
 
 @app.route('/orriphael-drums')
