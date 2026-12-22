@@ -35,7 +35,7 @@ MODULES = {
     'mixer': 'v4',
     'piano_roll': 'v2',
     'midi': 'v1',
-    'recorder': 'v1',
+    'recorder': 'v2',
     'automation': 'v2',
     'mastering': 'v2',
     'export_pro': 'v2',
@@ -275,7 +275,7 @@ def harmonizer_fx(): return render_template('harmonizer-fx.html', title="Harmoni
 def instrumentals(): return render_template('instrumentals.html', title="Instrumental Pads V2")
 
 @app.route('/recorder')
-def recorder(): return render_template('recorder.html', title="Recorder")
+def recorder(): return render_template('recorder.html', title="Recorder V2")
 
 @app.route('/orriphael')
 def orriphael_mixer(): return render_template('orriphael-mixer.html', title="Mixer 4.0")
@@ -295,7 +295,7 @@ def orriphael_drums(): return render_template('orriphael-drums.html', title="Dru
 def orriphael_dashboard(): return render_template('orriphael-dashboard.html', title="Dashboard")
 
 @app.route('/orriphael-recorder')
-def orriphael_recorder(): return render_template('orriphael-recorder.html', title="Recorder")
+def orriphael_recorder(): return render_template('orriphael-recorder.html', title="Recorder V2")
 
 @app.route('/orriphael-arranger')
 def orriphael_arranger(): return render_template('orriphael-arranger.html', title="Arranger V3")
