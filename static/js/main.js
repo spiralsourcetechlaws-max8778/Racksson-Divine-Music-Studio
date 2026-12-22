@@ -6,8 +6,38 @@
 (function(){
 'use strict';
 
+// ============================================================
+// Version + event bus + global error handler (v5.1)
+// ============================================================
+window.OrriphaelVersion = window.OrriphaelVersion || { app: '5.0.0', modules: {} };
+window.OrriphaelBus = window.OrriphaelBus || (function(){
+  const listeners = new Map();
+  return {
+    on(evt, fn){
+      if (!listeners.has(evt)) listeners.set(evt, new Set());
+      listeners.get(evt).add(fn);
+      return () => { const s = listeners.get(evt); if (s) s.delete(fn); };
+    },
+    off(evt, fn){ const s = listeners.get(evt); if (s) s.delete(fn); },
+    emit(evt, ...args){
+      const s = listeners.get(evt); if (!s) return;
+      for (const fn of s){ try { fn(...args); } catch(e){ console.error('[OrriphaelBus]', evt, e); } }
+    }
+  };
+})();
+window.addEventListener('unhandledrejection', (e) => {
+  console.warn('[Orriphael] Unhandled rejection:', e.reason);
+});
+
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('[Orriphael] Main UI initialised');
+  console.log('[Orriphael] Main UI initialised · v' + window.OrriphaelVersion.app);
+  // Fetch module versions from server
+  fetch('/api/stats').then(r => r.ok ? r.json() : null).then(s => {
+    if (s && s.modules){
+      window.OrriphaelVersion.modules = s.modules;
+      console.log('[Orriphael] Modules:', s.modules);
+    }
+  }).catch(() => {});
   restoreTheme();
   initSoundFeedback();
   wireGlobalFeedback();

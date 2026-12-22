@@ -159,7 +159,12 @@
     </div>
   </div>
 
-  <div class="db-status" id="dbStatus">
+  <details style="margin:20px 0;">
+  <summary style="cursor:pointer;color:var(--gold);font-size:.85rem;padding:8px 0;font-family:'Cinzel Decorative',serif;">📦 Module versions</summary>
+  <div id="moduleVersions" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px;"></div>
+</details>
+
+<div class="db-status" id="dbStatus">
     Connecting to backend…
   </div>
 </div>
@@ -262,6 +267,12 @@ async function loadStats(){
     $('sExports').textContent = s.exports ?? '—';
     const kb = (s.db_size_bytes || 0) / 1024;
     $('sDB').textContent = kb < 1024 ? kb.toFixed(0) + ' KB' : (kb/1024).toFixed(1) + ' MB';
+    const mv = document.getElementById('moduleVersions');
+    if (mv && s.modules){
+      mv.innerHTML = Object.entries(s.modules).map(([k, v]) =>
+        '<div style="padding:6px 10px;background:#0a0a12;border:1px solid #2a2a3a;border-radius:6px;font-size:.72rem;font-family:monospace;display:flex;justify-content:space-between;"><span style="color:#8a8478;">' + k + '</span><span style="color:var(--gold);">' + v + '</span></div>'
+      ).join('');
+    }
     $('dbStatus').textContent = '● Backend connected · ' + (s.server_time || '');
   } catch(e){
     $('dbStatus').textContent = '○ Backend unreachable — some features may be offline';

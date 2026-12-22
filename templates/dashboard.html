@@ -22,7 +22,13 @@
   <div class="stat-card"><div class="num" id="statSamples">—</div><div class="lbl">Samples</div></div>
   <div class="stat-card"><div class="num" id="statDbSize">—</div><div class="lbl">DB Size</div></div>
   <div class="stat-card"><div class="num">133</div><div class="lbl">Instruments</div></div>
+  <div class="stat-card"><div class="num" id="statModules">—</div><div class="lbl">Modules</div></div>
 </div>
+
+<details style="max-width:1200px;margin:12px auto;padding:0 20px;">
+  <summary style="cursor:pointer;color:var(--gold);font-size:.85rem;padding:8px 0;">Module versions (click to expand)</summary>
+  <div id="moduleVersions" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;margin-top:8px;"></div>
+</details>
 
 <div class="status-line" id="statusLine"><span class="warn">●</span> Connecting…</div>
 
@@ -48,6 +54,14 @@
       document.getElementById('statSessions').textContent = s.sessions ?? '—';
       document.getElementById('statSamples').textContent = s.samples ?? '—';
       const kb = (s.db_size_bytes || 0) / 1024;
+      const modCount = document.getElementById('statModules');
+      if (modCount) modCount.textContent = Object.keys(s.modules || {}).length;
+      const mv = document.getElementById('moduleVersions');
+      if (mv && s.modules){
+        mv.innerHTML = Object.entries(s.modules).map(([k, v]) =>
+          '<div style="padding:4px 8px;background:#0a0a12;border:1px solid #2a2a3a;border-radius:6px;font-size:.7rem;font-family:monospace;display:flex;justify-content:space-between;"><span style="color:#8a8478;">' + k + '</span><span style="color:var(--gold);">' + v + '</span></div>'
+        ).join('');
+      }
       document.getElementById('statDbSize').textContent =
         kb < 1024 ? kb.toFixed(0) + ' KB' : (kb/1024).toFixed(1) + ' MB';
       document.getElementById('statusLine').innerHTML =

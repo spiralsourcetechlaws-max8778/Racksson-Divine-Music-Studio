@@ -39,6 +39,11 @@ MODULES = {
     'automation': 'v2',
     'mastering': 'v2',
     'export_pro': 'v2',
+    'fx': 'v2',
+    'instrumentals': 'v2',
+    'analysis': 'v2',
+    'diagnostics': 'v1.1',
+    'downloads': 'v1',
 }
 
 APP_VERSION = '5.0.0'
@@ -818,6 +823,107 @@ def api_sample_delete(filename):
 def api_session_delete(sid):
     db_removed = _db_delete_verified('sessions', 'id', sid)
     return jsonify({'status': 'ok', 'db_removed': db_removed})
+
+
+# ============================================================
+# DB-BACKED ENDPOINTS (v5.1 addition — missing routes for existing tables)
+# ============================================================
+
+# ---------- AUTOMATION PRESETS ----------
+@app.route('/api/automation-presets', methods=['GET', 'POST'])
+@rate_limit()
+def api_automation_presets():
+    if request.method == 'POST':
+        try:
+            d = request.get_json(force=True) or {}
+            pid = database.save_automation_preset(
+                d.get('name', 'Automation'),
+                d.get('data', {}),
+                float(d.get('duration_seconds', 60))
+            )
+            return jsonify({'status': 'ok', 'id': pid})
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
+    return jsonify({'presets': database.list_automation_presets()})
+
+
+@app.route('/api/automation-presets/<int:pid>', methods=['GET', 'DELETE'])
+def api_automation_preset_detail(pid):
+    if request.method == 'DELETE':
+        database.delete_automation_preset(pid)
+        return jsonify({'status': 'ok'})
+    row = database.get_automation_preset(pid)
+    return jsonify(row) if row else (jsonify({'error': 'not found'}), 404)
+
+
+# ---------- MASTERING SESSIONS ----------
+@app.route('/api/mastering-sessions', methods=['GET', 'POST'])
+@rate_limit()
+def api_mastering_sessions():
+    if request.method == 'POST':
+        try:
+            d = request.get_json(force=True) or {}
+            sid = database.save_mastering_session(
+                d.get('name', 'Mastering'),
+                d.get('source_preset', ''),
+                d.get('params', {}),
+                d.get('measured_lufs'),
+                d.get('true_peak')
+            )
+            return jsonify({'status': 'ok', 'id': sid})
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
+    return jsonify({'sessions': database.list_mastering_sessions()})
+
+
+@app.route('/api/mastering-sessions/<int:sid>', methods=['GET', 'DELETE'])
+def api_mastering_session_detail(sid):
+    if request.method == 'DELETE':
+        database.delete_mastering_session(sid)
+        return jsonify({'status': 'ok'})
+    row = database.get_mastering_session(sid)
+    return jsonify(row) if row else (jsonify({'error': 'not found'}), 404)
+
+
+# ---------- PIANO ROLL DETAIL (single) ----------
+@app.route('/api/piano-rolls/<int:pid>', methods=['GET', 'DELETE'])
+def api_piano_roll_detail(pid):
+    if request.method == 'DELETE':
+        database.delete_piano_roll(pid)
+        return jsonify({'status': 'ok'})
+    row = database.get_piano_roll(pid)
+    return jsonify(row) if row else (jsonify({'error': 'not found'}), 404)
+
+
+# ---------- SIDECHAIN PRESET DELETE ----------
+@app.route('/api/sidechain-presets/<int:pid>', methods=['DELETE'])
+@rate_limit()
+def api_sidechain_preset_delete(pid):
+    database.delete_sidechain_preset(pid)
+    return jsonify({'status': 'ok'})
+
+
+# ---------- EXPORT METADATA ----------
+@app.route('/api/export-metadata', methods=['POST'])
+@rate_limit()
+def api_export_metadata():
+    try:
+        d = request.get_json(force=True) or {}
+        mid = database.save_export_metadata(
+            d.get('export_id'),
+            {
+                'title': d.get('title', ''),
+                'artist': d.get('artist', ''),
+                'album': d.get('album', ''),
+                'year': d.get('year', ''),
+                'genre': d.get('genre', ''),
+                'composer': d.get('composer', ''),
+                'comment': d.get('comment', ''),
+            }
+        )
+        return jsonify({'status': 'ok', 'id': mid})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/stats')
