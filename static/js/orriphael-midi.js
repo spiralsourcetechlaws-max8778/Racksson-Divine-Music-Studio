@@ -119,6 +119,11 @@ class MIDIManager {
     try {
       const voice = this.activeInstrument.noteOn(freq, mappedVel);
       this.voiceMap.set(midiNote, voice);
+      // Track note start for SMF export
+      if (!this._noteHistory) this._noteHistory = [];
+      if (!this._activeNoteStart) this._activeNoteStart = new Map();
+      if (!this._firstNoteTime) this._firstNoteTime = performance.now();
+      this._activeNoteStart.set(midiNote, { start: performance.now(), vel: mappedVel });
       if (this.onNote) this.onNote(midiNote, freq, mappedVel, 'on');
     } catch(e){
       console.warn('[MIDI] noteOn failed:', e.message);
@@ -168,6 +173,16 @@ class MIDIManager {
   setTranspose(semis){ this.transpose = Math.max(-24, Math.min(24, semis)); }
   setOctave(oct){ this.octave = Math.max(-3, Math.min(3, oct)); }
 
+  getActiveNotes(){ return Array.from(this.voiceMap.keys()); }
+
+  getNoteHistory(){ return (this._noteHistory || []).slice(); }
+
+  clearNoteHistory(){
+    this._noteHistory = [];
+    this._activeNoteStart = new Map();
+    this._firstNoteTime = 0;
+  }
+
   allNotesOff(){
     this.voiceMap.forEach((voice, note) => {
       if (this.activeInstrument && this.activeInstrument.noteOff){
@@ -178,9 +193,27 @@ class MIDIManager {
   }
 
   // ---- CC Mapping / Learn ----
-  mapCC(cc, target, min = 0, max = 1){
-    this.ccMappings.set(cc, { target, min, max });
+  mapCC(cc, target, min = 0, max = 1, label = ''){
+    this.ccMappings.set(cc, { target, min, max, label });
     this._saveMappings();
+  }
+
+  // Resolve a label back to a live target (for rebind after reload)
+  _rebindFromLabel(label){
+    const O = window.Orriphael;
+    if (!O) return null;
+    switch(label){
+      case 'master_volume':
+        return { target: O.master ? O.master.gain : null, min: 0, max: 1.2 };
+      case 'limiter_threshold':
+        return { target: O.limiter ? O.limiter.threshold : null, min: -6, max: 0 };
+      case 'metronome_volume':
+        return { target: O.metronomeGain ? O.metronomeGain.gain : null, min: 0, max: 1 };
+      case 'bpm':
+        return { target: (v) => { try { O.setBpm(Math.round(v)); } catch(e){} }, min: 40, max: 240 };
+      default:
+        return null;
+    }
   }
 
   unmapCC(cc){
@@ -204,7 +237,7 @@ class MIDIManager {
     try {
       const saved = [];
       this.ccMappings.forEach((m, cc) => {
-        saved.push({ cc, min: m.min, max: m.max });   // targets can't be serialized
+        saved.push({ cc, min: m.min, max: m.max, label: m.label || '' });
       });
       localStorage.setItem(MIDI_STORAGE, JSON.stringify(saved));
     } catch(e){}
@@ -215,7 +248,13 @@ class MIDIManager {
       const raw = localStorage.getItem(MIDI_STORAGE);
       if (!raw) return;
       const data = JSON.parse(raw);
-      data.forEach(m => this.ccMappings.set(m.cc, { target: null, min: m.min, max: m.max }));
+      data.forEach(m => {
+        const resolved = m.label ? this._rebindFromLabel(m.label) : null;
+        this.ccMappings.set(m.cc, {
+          target: resolved ? resolved.target : null,
+          min: m.min, max: m.max, label: m.label || ''
+        });
+      });
     } catch(e){}
   }
 

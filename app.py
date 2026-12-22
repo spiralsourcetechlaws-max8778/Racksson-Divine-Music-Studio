@@ -34,7 +34,7 @@ MODULES = {
     'studio_pro': 'v3',
     'mixer': 'v4',
     'piano_roll': 'v2',
-    'midi': 'v1',
+    'midi': 'v2',
     'recorder': 'v2',
     'automation': 'v2',
     'mastering': 'v2',
