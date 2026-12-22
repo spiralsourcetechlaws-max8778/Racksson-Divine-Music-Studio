@@ -38,6 +38,7 @@ MODULES = {
     'recorder': 'v1',
     'automation': 'v2',
     'mastering': 'v2',
+    'export_pro': 'v2',
 }
 
 app = Flask(
@@ -321,7 +322,7 @@ def orriphael_midi(): return render_template('orriphael-midi.html', title="MIDI"
 def orriphael_pianoroll(): return render_template('orriphael-pianoroll.html', title="Piano Roll V2")
 
 @app.route('/orriphael-export-pro')
-def orriphael_export_pro(): return render_template('orriphael-export-pro.html', title="Export Pro")
+def orriphael_export_pro(): return render_template('orriphael-export-pro.html', title="Export Pro V2")
 
 @app.route('/orriphael-collab')
 def orriphael_collab(): return render_template('orriphael-collab.html', title="Collaboration")

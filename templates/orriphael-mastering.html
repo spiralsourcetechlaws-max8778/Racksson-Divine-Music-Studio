@@ -184,6 +184,26 @@ let currentPreset = null, currentBuffer = null;
 let isPlaying = false, sourceNode = null;
 let targetLUFS = -14;
 
+// Shared with Export Pro V2 — auto-save params on any change
+const MASTER_KEY = 'orriphael.mastering.params';
+
+function saveMasteringParams(){
+  try {
+    const params = {
+      eqLow: parseFloat($('eqLow').value) || 0,
+      eqMid: parseFloat($('eqMid').value) || 0,
+      eqHigh: parseFloat($('eqHigh').value) || 0,
+      compLow: parseFloat($('compLow').value) || -20,
+      compMid: parseFloat($('compMid').value) || -18,
+      compHigh: parseFloat($('compHigh').value) || -18,
+      makeupLow: parseFloat($('makeupLow').value) || 0,
+      limiter: parseFloat($('limiter').value) || -1,
+      masterGain: parseFloat($('masterGain').value) || 0,
+    };
+    localStorage.setItem(MASTER_KEY, JSON.stringify(params));
+  } catch(e){}
+}
+
 // ============================================================
 // Build mastering chain in an OfflineAudioContext
 // ============================================================
@@ -276,6 +296,9 @@ async function boot(){
     meters = new OrriphaelMetering.MeterBank(ctx, chain.masterGain);
 
     wireUI();
+    document.querySelectorAll('.mt-control input[type="range"]').forEach(el => {
+      el.addEventListener('input', saveMasteringParams);
+    });
     startMeterLoop();
     $('mtStatus').textContent = 'Ready · load a preset to begin';
   } catch(e){ showError(e.message); }
@@ -591,6 +614,7 @@ function resetParams(){
     chain.setMakeupLow(0); chain.setLimiterThreshold(-1); chain.setMasterGain(0);
   }
   currentBuffer = null;
+  try { localStorage.removeItem(MASTER_KEY); } catch(e){}
   $('mtStatus').textContent = '↺ Reset to defaults';
 }
 

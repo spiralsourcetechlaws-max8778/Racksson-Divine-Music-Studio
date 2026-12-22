@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block head %}
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
-<title>Orriphael · Export Pro</title>
+<title>Orriphael · Export Pro V2</title>
 <style>
 .ep-wrap{max-width:1100px;margin:0 auto;padding:16px}
-.ep-hero{text-align:center;padding:16px 0}
-.ep-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
-.ep-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.ep-hero{text-align:center;padding:14px 0}
+.ep-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px;font-size:1.5rem}
+.ep-hero p{color:#a09a8c;margin:0;font-size:.88rem}
 .ep-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
   padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
 .ep-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;
@@ -22,27 +22,40 @@
 .ep-btn{padding:10px 18px;border-radius:24px;background:#1e1e2c;
   border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
   transition:.15s;font-size:.82rem;min-height:44px;
-  display:inline-flex;align-items:center;gap:6px}
+  display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .ep-btn:hover{border-color:var(--gold);color:var(--gold)}
 .ep-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
   color:#0a0a0a;border:none;font-weight:700}
+.ep-btn.sm{padding:6px 12px;min-height:30px;font-size:.75rem}
 .ep-btn:disabled{opacity:.4;cursor:not-allowed}
 .ep-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .ep-status{color:#8a8478;text-align:center;font-family:monospace;
   font-size:.85rem;margin-top:12px;min-height:22px}
 .ep-info{color:#8a8478;font-size:.75rem;text-align:center;margin-top:8px;
   font-style:italic;line-height:1.6}
+.ep-master-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  background:#14141e;border:1px solid #2a2a3a;border-radius:14px;
+  padding:10px 14px;margin-bottom:14px}
+.ep-master-source{color:#aaa;font-size:.82rem}
+.ep-master-source strong{color:var(--gold);font-family:monospace}
+.ep-file-info{color:#8a8478;font-size:.72rem;margin-top:4px;font-family:monospace}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="ep-wrap">
   <div class="ep-hero">
-    <h1>💾 Export Pro</h1>
-    <p>WAV · MP3 (with ID3) · FLAC · OGG — metadata-embedded, release-ready</p>
+    <h1>💾 Export Pro V2</h1>
+    <p>WAV · MP3 (ID3) · Full mastering chain · Metadata · Preview</p>
   </div>
 
   <div id="epError" class="ep-error" style="display:none;"></div>
+
+  <div class="ep-master-bar">
+    <span class="ep-master-source">🎛️ Mastering: <strong id="epMasterSource">…</strong></span>
+    <a href="/orriphael-mastering" class="ep-btn sm">⚙️ Edit in Mastering</a>
+    <button id="epClearMaster" class="ep-btn sm">↺ Use Defaults</button>
+  </div>
 
   <div class="ep-panel">
     <h3>📂 Source</h3>
@@ -53,13 +66,18 @@
         <option value="file">JSON Project File</option>
       </select>
     </div>
-    <div class="ep-field">
+    <div class="ep-field" id="epPresetWrap">
       <label>Preset</label>
       <select id="epPreset">
         <option value="divine-spiral">Divine Spiral</option>
         <option value="eternal-spiral-love-song">Eternal Spiral of Us</option>
         <option value="starter-ambient">Ambient Starter</option>
       </select>
+    </div>
+    <div class="ep-field" id="epFileWrap" style="display:none;">
+      <label>JSON Project File</label>
+      <input type="file" id="epFile" accept=".json">
+      <div id="epFileInfo" class="ep-file-info"></div>
     </div>
   </div>
 
@@ -101,10 +119,9 @@
       <div class="ep-field">
         <label>Output Format</label>
         <select id="epFormat">
-          <option value="wav">WAV — Lossless</option>
-          <option value="mp3" selected>MP3 — Compressed</option>
-          <option value="flac">FLAC — Lossless compressed (fallback WAV)</option>
-          <option value="ogg">OGG Vorbis (optional)</option>
+          <option value="wav">WAV — Lossless (16/24/32-bit)</option>
+          <option value="mp3" selected>MP3 — Compressed with ID3</option>
+          <option value="flac">FLAC — Lossless (24-bit WAV fallback if encoder missing)</option>
         </select>
       </div>
       <div class="ep-field">
@@ -128,22 +145,23 @@
         <label><input type="checkbox" id="epDither" checked> Apply TPDF Dither (for 16/24-bit)</label>
       </div>
       <div class="ep-field">
-        <label>Render Duration (seconds)</label>
-        <input type="number" id="epDuration" value="60" min="10" max="600">
+        <label>Tail Silence (seconds)</label>
+        <input type="number" id="epTail" value="2" min="0" max="30">
       </div>
     </div>
   </div>
 
   <div class="ep-actions">
-    <button class="ep-btn gold" id="epExport">⬇ Render & Export</button>
+    <button class="ep-btn gold" id="epExport">⬇ Render &amp; Export</button>
     <button class="ep-btn" id="epExportStems">📤 Export Stems (ZIP)</button>
     <button class="ep-btn" id="epPreview">▶ Preview</button>
+    <button class="ep-btn" id="epStop">⏹ Stop</button>
   </div>
 
   <div class="ep-status" id="epStatus">Ready · choose source and format, then Export</div>
   <div class="ep-info">
-    Metadata is embedded in MP3 (ID3v2.3).<br>
-    First export takes 10–30 seconds to render.
+    Mastering chain applied on every render (EQ · multiband comp · limiter · gain).<br>
+    Metadata embedded in MP3 (ID3v2.3). FLAC falls back to 24-bit WAV if encoder unavailable.
   </div>
 </div>
 {% endblock %}
@@ -155,17 +173,149 @@
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
+
+// ============================================================
+// Shared mastering params (written by Mastering v2, read here)
+// ============================================================
+const MASTER_KEY = 'orriphael.mastering.params';
+const DEFAULT_MASTER = {
+  eqLow: 0, eqMid: 0, eqHigh: 0,
+  compLow: -20, compMid: -18, compHigh: -18,
+  makeupLow: 0, limiter: -1, masterGain: 0,
+};
+
+function getMasteringParams(){
+  try {
+    const raw = localStorage.getItem(MASTER_KEY);
+    if (raw){
+      const saved = JSON.parse(raw);
+      return Object.assign({}, DEFAULT_MASTER, saved);
+    }
+  } catch(e){}
+  return Object.assign({}, DEFAULT_MASTER);
+}
+
+function hasSavedMaster(){
+  try { return !!localStorage.getItem(MASTER_KEY); } catch(e){ return false; }
+}
+
+function updateMasterIndicator(){
+  const src = $('epMasterSource');
+  if (!src) return;
+  if (hasSavedMaster()){
+    src.textContent = 'using saved params';
+    src.style.color = '#3ddc84';
+  } else {
+    src.textContent = 'using defaults';
+    src.style.color = '#8a8478';
+  }
+}
+
+// ============================================================
+// Full offline mastering chain
+// ============================================================
+function buildOfflineChain(offline, p){
+  const eqLow = offline.createBiquadFilter();
+  eqLow.type = 'lowshelf'; eqLow.frequency.value = 200; eqLow.gain.value = p.eqLow;
+  const eqMid = offline.createBiquadFilter();
+  eqMid.type = 'peaking'; eqMid.frequency.value = 1000; eqMid.Q.value = 1; eqMid.gain.value = p.eqMid;
+  const eqHigh = offline.createBiquadFilter();
+  eqHigh.type = 'highshelf'; eqHigh.frequency.value = 4000; eqHigh.gain.value = p.eqHigh;
+
+  const splitLow = offline.createBiquadFilter();
+  splitLow.type = 'lowpass'; splitLow.frequency.value = 200; splitLow.Q.value = 0.707;
+  const splitMid = offline.createBiquadFilter();
+  splitMid.type = 'bandpass'; splitMid.frequency.value = 1000; splitMid.Q.value = 0.5;
+  const splitHigh = offline.createBiquadFilter();
+  splitHigh.type = 'highpass'; splitHigh.frequency.value = 4000; splitHigh.Q.value = 0.707;
+
+  const mkComp = (th) => {
+    const c = offline.createDynamicsCompressor();
+    c.threshold.value = th; c.knee.value = 6; c.ratio.value = 3;
+    c.attack.value = 0.01; c.release.value = 0.2;
+    return c;
+  };
+  const compLow = mkComp(p.compLow);
+  const compMid = mkComp(p.compMid);
+  const compHigh = mkComp(p.compHigh);
+
+  const gainLow = offline.createGain(); gainLow.gain.value = Math.pow(10, p.makeupLow / 20);
+  const gainMid = offline.createGain(); gainMid.gain.value = 1;
+  const gainHigh = offline.createGain(); gainHigh.gain.value = 1;
+
+  const sum = offline.createGain();
+
+  const limiter = offline.createDynamicsCompressor();
+  limiter.threshold.value = p.limiter; limiter.knee.value = 0;
+  limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.05;
+
+  const masterGain = offline.createGain();
+  masterGain.gain.value = Math.pow(10, p.masterGain / 20);
+
+  eqLow.connect(eqMid); eqMid.connect(eqHigh);
+  eqHigh.connect(splitLow); eqHigh.connect(splitMid); eqHigh.connect(splitHigh);
+  splitLow.connect(compLow); compLow.connect(gainLow); gainLow.connect(sum);
+  splitMid.connect(compMid); compMid.connect(gainMid); gainMid.connect(sum);
+  splitHigh.connect(compHigh); compHigh.connect(gainHigh); gainHigh.connect(sum);
+  sum.connect(limiter); limiter.connect(masterGain);
+
+  return { input: eqLow, output: masterGain };
+}
+
+// ============================================================
+// LUFS from buffer
+// ============================================================
+function computeBufferLUFS(buffer){
+  const numCh = buffer.numberOfChannels;
+  const sr = buffer.sampleRate;
+  const blockSize = Math.floor(0.4 * sr);
+  const totalBlocks = Math.floor(buffer.length / blockSize);
+  const blocks = [];
+  for (let b = 0; b < totalBlocks; b++){
+    let sum = 0;
+    for (let ch = 0; ch < numCh; ch++){
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < blockSize; i++){
+        const s = data[b * blockSize + i];
+        sum += s * s;
+      }
+    }
+    const ms = sum / (blockSize * numCh);
+    blocks.push({ lufs: -0.691 + 10 * Math.log10(ms + 1e-12), ms });
+  }
+  const above = blocks.filter(b => b.lufs > -70);
+  if (!above.length) return -Infinity;
+  const absMs = above.reduce((s, b) => s + b.ms, 0) / above.length;
+  const absLufs = -0.691 + 10 * Math.log10(absMs + 1e-12);
+  const valid = above.filter(b => b.lufs > absLufs - 10);
+  if (!valid.length) return absLufs;
+  const ms = valid.reduce((s, b) => s + b.ms, 0) / valid.length;
+  return -0.691 + 10 * Math.log10(ms + 1e-12);
+}
+
+// ============================================================
+// State
+// ============================================================
 let engine = null;
 let currentBuffer = null;
+let currentPreset = null;
+let previewSource = null;
+let previewPlaying = false;
 
+// ============================================================
+// Boot
+// ============================================================
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('Engine not loaded');
     if (!window.OrriphaelExportPro) throw new Error('Export Pro not loaded');
+    if (!window.OrriphaelMastering) throw new Error('Mastering module not loaded');
+
     await (window.OrriphaelEnsureAudio ? window.OrriphaelEnsureAudio() : window.Orriphael.init());
     engine = window.Orriphael;
     wireUI();
-    $('epStatus').textContent = 'Ready · click Render & Export';
+    updateMasterIndicator();
+    $('epStatus').textContent = 'Ready · choose source and format, then Export';
   } catch(e){
     showError(e.message);
   }
@@ -174,9 +324,17 @@ async function boot(){
 function showError(msg){
   $('epError').style.display = 'block';
   $('epError').textContent = '⚠ ' + msg;
+  console.error('[ExportPro]', msg);
 }
 
+// ============================================================
+// Load source
+// ============================================================
 async function loadPreset(){
+  if ($('epSource').value === 'file'){
+    if (!currentPreset) throw new Error('No JSON file loaded — select file first');
+    return currentPreset;
+  }
   const slug = $('epPreset').value;
   try {
     const r = await fetch('/api/starter-packs/' + slug + '/data');
@@ -199,30 +357,25 @@ function collectMetadata(){
   };
 }
 
-async function renderBuffer(durationSec){
+// ============================================================
+// Render through full mastering chain
+// ============================================================
+async function renderBuffer(){
   const preset = await loadPreset();
+  const params = getMasteringParams();
+  const tailSec = parseFloat($('epTail').value) || 0;
+
   const bpm = preset.bpm || 90;
-  const bars = Math.max(16, ...Object.values(preset.scenes[preset.currentScene] || {})
-    .map(p => Array.isArray(p) ? p.length : 0));
-  const computedDuration = Math.max(durationSec, bars * 4 * (60 / bpm) + 3);
+  const scene = preset.scenes?.[preset.currentScene] || {};
+  const bars = Math.max(16, ...Object.values(scene).map(p => Array.isArray(p) ? p.length : 0));
+  const stepDur = (60 / bpm) / 4;
+  const computedDuration = bars * stepDur + tailSec;
 
   const onlineCtx = engine.ctx;
   const offline = new OfflineAudioContext(2, Math.ceil(computedDuration * onlineCtx.sampleRate), onlineCtx.sampleRate);
+  const ofChain = buildOfflineChain(offline, params);
+  ofChain.output.connect(offline.destination);
 
-  // Master chain
-  const masterGain = offline.createGain();
-  masterGain.gain.value = 0.8;
-  const limiter = offline.createDynamicsCompressor();
-  limiter.threshold.value = -1;
-  limiter.ratio.value = 20;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.1;
-  masterGain.connect(limiter);
-  limiter.connect(offline.destination);
-
-  // Simple synth rendering
-  const stepDur = (60 / bpm) / 4;
-  const scene = preset.scenes[preset.currentScene] || {};
   const trackFreqMap = {
     bass: 82.41, lead: 523.25, chords: 261.63,
     strings: 392.00, brass: 329.63, pad: 130.81, vox: 523.25,
@@ -246,7 +399,7 @@ async function renderBuffer(durationSec){
         g.gain.setValueAtTime(0, when);
         g.gain.linearRampToValueAtTime(gain * 1.5, when + 0.005);
         g.gain.exponentialRampToValueAtTime(0.001, when + 0.4);
-        o.connect(g); g.connect(masterGain);
+        o.connect(g); g.connect(ofChain.input);
         o.start(when); o.stop(when + 0.5);
       } else {
         const freq = (trackFreqMap[trackId] || 261.63) * Math.pow(2, (cell.pitch || 0) / 12);
@@ -257,7 +410,7 @@ async function renderBuffer(durationSec){
         g.gain.setValueAtTime(0, when);
         g.gain.linearRampToValueAtTime(gain, when + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, when + 0.5);
-        o.connect(g); g.connect(masterGain);
+        o.connect(g); g.connect(ofChain.input);
         o.start(when); o.stop(when + 0.6);
       }
     });
@@ -266,16 +419,30 @@ async function renderBuffer(durationSec){
   return await offline.startRendering();
 }
 
+async function ensureRendered(){
+  if (currentBuffer) return currentBuffer;
+  $('epStatus').textContent = '⏳ Rendering through mastering chain…';
+  try {
+    currentBuffer = await renderBuffer();
+    const dur = currentBuffer.duration.toFixed(1);
+    const lufs = computeBufferLUFS(currentBuffer);
+    const lufsStr = isFinite(lufs) ? lufs.toFixed(1) : '—';
+    $('epStatus').textContent = `✅ Rendered ${dur}s · LUFS ${lufsStr}`;
+    return currentBuffer;
+  } catch(e){
+    $('epStatus').textContent = '❌ ' + e.message;
+    throw e;
+  }
+}
+
+// ============================================================
+// Export
+// ============================================================
 async function doExport(){
   const btn = $('epExport');
   btn.disabled = true;
   try {
-    $('epStatus').textContent = '⏳ Rendering…';
-    if (!currentBuffer){
-      const duration = parseInt($('epDuration').value) || 60;
-      currentBuffer = await renderBuffer(duration);
-    }
-
+    const buffer = await ensureRendered();
     const format = $('epFormat').value;
     const metadata = collectMetadata();
     const bitDepth = parseInt($('epBitDepth').value);
@@ -286,17 +453,32 @@ async function doExport(){
 
     let blob, ext;
     if (format === 'wav'){
-      blob = OrriphaelExportPro.toWav(currentBuffer, bitDepth, dither);
+      blob = OrriphaelExportPro.toWav(buffer, bitDepth, dither);
       ext = 'wav';
     } else if (format === 'mp3'){
-      blob = OrriphaelExportPro.toMp3(currentBuffer, kbps, metadata);
+      if (typeof lamejs === 'undefined'){
+        showError('MP3 encoder (lamejs) not loaded — CDN blocked? Try WAV.');
+        btn.disabled = false;
+        return;
+      }
+      blob = OrriphaelExportPro.toMp3(buffer, kbps, metadata);
       ext = 'mp3';
     } else if (format === 'flac'){
-      blob = await OrriphaelExportPro.toFlac(currentBuffer, bitDepth);
-      ext = 'wav';
-    } else if (format === 'ogg'){
-      blob = await OrriphaelExportPro.toOgg(currentBuffer, 0.7);
-      ext = 'ogg';
+      try {
+        blob = await OrriphaelExportPro.toFlac(buffer, bitDepth);
+        ext = 'wav';
+        if (typeof flac === 'undefined'){
+          $('epStatus').textContent = '⚠ FLAC encoder unavailable → exported as 24-bit WAV';
+        }
+      } catch(e){
+        showError('FLAC failed: ' + e.message + ' — use WAV');
+        btn.disabled = false;
+        return;
+      }
+    } else {
+      showError('Unknown format: ' + format);
+      btn.disabled = false;
+      return;
     }
 
     OrriphaelExportPro.download(blob, `${safeTitle}_${stamp}.${ext}`);
@@ -324,13 +506,7 @@ async function doExport(){
 
 async function doExportStems(){
   try {
-    $('epStatus').textContent = '⏳ Rendering stems…';
-    if (!currentBuffer){
-      const duration = parseInt($('epDuration').value) || 60;
-      currentBuffer = await renderBuffer(duration);
-    }
-    // Simple band-based stems
-    const ctx = engine.ctx;
+    const buffer = await ensureRendered();
     const bands = {
       low: { type: 'lowpass', freq: 200 },
       mid: { type: 'bandpass', freq: 1000, Q: 1 },
@@ -338,9 +514,9 @@ async function doExportStems(){
     };
     const stems = {};
     for (const [name, filter] of Object.entries(bands)){
-      const offline = new OfflineAudioContext(2, currentBuffer.length, currentBuffer.sampleRate);
+      const offline = new OfflineAudioContext(2, buffer.length, buffer.sampleRate);
       const src = offline.createBufferSource();
-      src.buffer = currentBuffer;
+      src.buffer = buffer;
       const f = offline.createBiquadFilter();
       f.type = filter.type;
       f.frequency.value = filter.freq;
@@ -363,33 +539,102 @@ async function doExportStems(){
   }
 }
 
-function wireUI(){
-  $('epSource').onchange = (e) => {
-    $('epPreset').disabled = e.target.value !== 'preset';
-  };
-  $('epExport').onclick = doExport;
-  $('epExportStems').onclick = doExportStems;
-  $('epPreview').onclick = () => {
-    if (!currentBuffer){
-      $('epStatus').textContent = '⏳ Render first';
-      return;
-    }
+// ============================================================
+// Preview — plays mastered buffer at 50% for safety
+// ============================================================
+function doPreview(){
+  if (!currentBuffer){
+    $('epStatus').textContent = '⏳ Render first';
+    return;
+  }
+  if (previewPlaying){
+    stopPreview();
+    return;
+  }
+  try {
     const src = engine.ctx.createBufferSource();
     src.buffer = currentBuffer;
-    src.connect(engine.master);
+    const g = engine.ctx.createGain();
+    g.gain.value = 0.5;   // Safety - preview at half volume
+    src.connect(g);
+    g.connect(engine.ctx.destination);
     src.start();
-    $('epStatus').textContent = '▶ Playing preview…';
-    src.onended = () => $('epStatus').textContent = 'Preview finished';
+    previewSource = src;
+    previewPlaying = true;
+    $('epPreview').textContent = '⏹ Stop Preview';
+    $('epStatus').textContent = '▶ Preview (50% volume) — exported file is at full level';
+    src.onended = () => {
+      previewPlaying = false;
+      previewSource = null;
+      $('epPreview').textContent = '▶ Preview';
+    };
+  } catch(e){ showError(e.message); }
+}
+
+function stopPreview(){
+  if (previewSource){
+    try { previewSource.stop(); } catch(e){}
+    previewSource = null;
+  }
+  previewPlaying = false;
+  $('epPreview').textContent = '▶ Preview';
+}
+
+// ============================================================
+// Wire
+// ============================================================
+function wireUI(){
+  $('epSource').onchange = (e) => {
+    const isFile = e.target.value === 'file';
+    $('epPresetWrap').style.display = isFile ? 'none' : 'block';
+    $('epFileWrap').style.display = isFile ? 'block' : 'none';
+    currentBuffer = null;
+    currentPreset = null;
   };
-  // Invalidate buffer when settings change
-  ['epPreset', 'epDuration', 'epFormat', 'epBitDepth', 'epKbps', 'epDither'].forEach(id => {
+
+  $('epPreset').onchange = () => { currentBuffer = null; };
+
+  $('epFile').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      currentPreset = data;
+      currentBuffer = null;
+      const tracks = data.tracks?.length || 0;
+      const bpm = data.bpm || '?';
+      $('epFileInfo').textContent = `✅ ${f.name} · ${tracks} tracks · ${bpm} BPM`;
+    } catch(err){
+      showError('Invalid JSON: ' + err.message);
+      currentPreset = null;
+      $('epFileInfo').textContent = '';
+    }
+  };
+
+  $('epExport').onclick = doExport;
+  $('epExportStems').onclick = doExportStems;
+  $('epPreview').onclick = doPreview;
+  $('epStop').onclick = () => {
+    stopPreview();
+    $('epStatus').textContent = 'Stopped';
+  };
+
+  $('epClearMaster').onclick = () => {
+    if (!confirm('Clear saved mastering params? Export Pro will use defaults.')) return;
+    try { localStorage.removeItem(MASTER_KEY); } catch(e){}
+    updateMasterIndicator();
+    currentBuffer = null;
+    $('epStatus').textContent = '↺ Cleared — using default mastering params';
+  };
+
+  ['epFormat', 'epBitDepth', 'epKbps', 'epDither', 'epTail'].forEach(id => {
     $(id).onchange = () => { currentBuffer = null; };
   });
 }
 
-if (document.readyState === 'loading'){
+if (document.readyState === 'loading')
   document.addEventListener('DOMContentLoaded', boot);
-} else boot();
+else boot();
 })();
 </script>
 {% endblock %}
