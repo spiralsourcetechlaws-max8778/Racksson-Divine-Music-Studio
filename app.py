@@ -621,6 +621,216 @@ def api_sidechain_presets():
 # ============================================================
 # STATS / HEALTH / METRICS (Phase 5)
 # ============================================================
+
+
+# ============================================================
+# DOWNLOADS CENTER — file serving + bulk ZIP + deletes
+# ============================================================
+
+def _zip_dir_to_bytes(directory, prefix=None):
+    """Create a ZIP of all files in a directory. Returns BytesIO."""
+    buf = io.BytesIO()
+    try:
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+            for fn in sorted(os.listdir(directory)):
+                if fn.startswith('.'):
+                    continue
+                if prefix and not fn.startswith(prefix):
+                    continue
+                fp = os.path.join(directory, fn)
+                if os.path.isfile(fp):
+                    try:
+                        zf.write(fp, arcname=fn)
+                    except Exception:
+                        continue
+    except Exception as e:
+        app.logger.warning(f'zip_dir failed: {e}')
+    buf.seek(0)
+    return buf
+
+
+def _db_delete_row(table, col, val):
+    """Best-effort DB row delete. Tries method variants, then SQL with verification. Returns bool."""
+    # Try common database method-name patterns first
+    table_singular = table[:-1] if table.endswith('s') else table
+    for name in (
+        f'delete_{table_singular}',
+        f'delete_{table}',
+        f'remove_{table_singular}',
+        f'remove_{table}',
+    ):
+        if hasattr(database, name):
+            try:
+                getattr(database, name)(val)
+                return True
+            except Exception as e:
+                app.logger.warning(f'db delete via {name} failed: {e}')
+    # SQL fallback — verified table existence before any DELETE
+    try:
+        import sqlite3
+        db_path = os.environ.get('DATABASE_PATH') or os.path.join(BASE_DIR, 'database.db')
+        if not os.path.exists(db_path):
+            return False
+        conn = sqlite3.connect(db_path)
+        try:
+            tbl = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                (table,),
+            ).fetchone()
+            if not tbl:
+                return False
+            cur = conn.execute(f'DELETE FROM {table} WHERE {col} = ?', (val,))
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+    except Exception as e:
+        app.logger.warning(f'SQL delete failed for {table}: {e}')
+        return False
+
+
+# ---- Individual file downloads ----
+
+@app.route('/api/download-recording/<path:filename>')
+def api_download_recording(filename):
+    return send_from_directory(RECORDINGS_DIR, filename, as_attachment=True)
+
+
+@app.route('/api/download-sample/<path:filename>')
+def api_download_sample(filename):
+    return send_from_directory(SAMPLES_DIR, filename, as_attachment=True)
+
+
+@app.route('/api/download-project-file/<path:filename>')
+def api_download_project_file(filename):
+    return send_from_directory(PROJECTS_DIR, filename, as_attachment=True)
+
+
+# ---- DB-record downloads ----
+
+@app.route('/api/download-project/<int:pid>')
+def api_download_project(pid):
+    try:
+        row = database.get_project(pid)
+        if not row:
+            return jsonify({'error': 'not found'}), 404
+        payload = json.dumps(row, indent=2, ensure_ascii=False).encode('utf-8')
+        buf = io.BytesIO(payload)
+        raw_name = row.get('name', f'project_{pid}') if isinstance(row, dict) else f'project_{pid}'
+        name = safe_name(raw_name, fallback='project') or 'project'
+        return send_file(buf, mimetype='application/json',
+                         as_attachment=True,
+                         download_name=f'{name}_{pid}.json')
+    except Exception as e:
+        app.logger.exception('download-project failed')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/download-session/<int:sid>')
+def api_download_session(sid):
+    try:
+        sessions = database.list_sessions() or []
+        target = None
+        for s in sessions:
+            if isinstance(s, dict) and s.get('id') == sid:
+                target = s
+                break
+        if not target:
+            return jsonify({'error': 'not found'}), 404
+        payload = json.dumps(target, indent=2, ensure_ascii=False).encode('utf-8')
+        buf = io.BytesIO(payload)
+        name = safe_name(target.get('name', f'session_{sid}'), fallback='session') or 'session'
+        return send_file(buf, mimetype='application/json',
+                         as_attachment=True,
+                         download_name=f'{name}_{sid}.json')
+    except Exception as e:
+        app.logger.exception('download-session failed')
+        return jsonify({'error': str(e)}), 500
+
+
+# ---- Bulk ZIP downloads ----
+
+@app.route('/api/download-all-recordings')
+@rate_limit()
+def api_download_all_recordings():
+    buf = _zip_dir_to_bytes(RECORDINGS_DIR, prefix='recording_')
+    return send_file(buf, mimetype='application/zip', as_attachment=True,
+                     download_name=f'Orriphael_Recordings_{int(time.time())}.zip')
+
+
+@app.route('/api/download-all-samples')
+@rate_limit()
+def api_download_all_samples():
+    buf = _zip_dir_to_bytes(SAMPLES_DIR)
+    return send_file(buf, mimetype='application/zip', as_attachment=True,
+                     download_name=f'Orriphael_Samples_{int(time.time())}.zip')
+
+
+@app.route('/api/download-all-projects')
+@rate_limit()
+def api_download_all_projects():
+    buf = _zip_dir_to_bytes(PROJECTS_DIR)
+    return send_file(buf, mimetype='application/zip', as_attachment=True,
+                     download_name=f'Orriphael_Projects_{int(time.time())}.zip')
+
+
+# ---- Deletes (file + best-effort DB) ----
+
+@app.route('/api/recordings/<path:filename>', methods=['DELETE'])
+@rate_limit()
+def api_recording_delete(filename):
+    try:
+        safe = os.path.basename(filename)
+        if not safe or safe.startswith('.') or '..' in safe:
+            return jsonify({'error': 'invalid filename'}), 400
+        fp = os.path.join(RECORDINGS_DIR, safe)
+        removed_file = False
+        if os.path.isfile(fp):
+            try:
+                os.remove(fp)
+                removed_file = True
+            except OSError as e:
+                app.logger.warning(f'remove file failed: {e}')
+        removed_db = _db_delete_row('recordings', 'filename', safe)
+        return jsonify({'status': 'ok', 'file_removed': removed_file, 'db_removed': removed_db})
+    except Exception as e:
+        app.logger.exception('recording delete failed')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/samples/<path:filename>', methods=['DELETE'])
+@rate_limit()
+def api_sample_delete(filename):
+    try:
+        safe = os.path.basename(filename)
+        if not safe or safe.startswith('.') or '..' in safe:
+            return jsonify({'error': 'invalid filename'}), 400
+        fp = os.path.join(SAMPLES_DIR, safe)
+        removed_file = False
+        if os.path.isfile(fp):
+            try:
+                os.remove(fp)
+                removed_file = True
+            except OSError as e:
+                app.logger.warning(f'remove file failed: {e}')
+        removed_db = _db_delete_row('samples', 'filename', safe)
+        return jsonify({'status': 'ok', 'file_removed': removed_file, 'db_removed': removed_db})
+    except Exception as e:
+        app.logger.exception('sample delete failed')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/sessions/<int:sid>', methods=['DELETE'])
+@rate_limit()
+def api_session_delete(sid):
+    try:
+        removed_db = _db_delete_row('sessions', 'id', sid)
+        return jsonify({'status': 'ok', 'db_removed': removed_db})
+    except Exception as e:
+        app.logger.exception('session delete failed')
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/stats')
 def api_stats():
     s = database.get_stats()
