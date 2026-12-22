@@ -136,6 +136,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="{{ url_for('static', filename='js/orriphael-audio-convert.js') }}"></script>
 <script>
 (function(){
 'use strict';
@@ -321,9 +323,34 @@ async function loadLocal(){
         <span class="name">🎧 ${t.name}</span>
         <span class="meta">${t.instrument} · ${fmtDur(t.duration)} · ${fmtSize(t.blob.size)}</span>
         <button class="dl-btn" data-dl="${t.id}">⬇ Download</button>
+        <select class="dl-btn" data-convert="${t.id}" style="padding:6px 8px;min-height:32px;">
+          <option value="">Convert…</option>
+          <option value="wav">→ WAV</option>
+          <option value="mp3">→ MP3</option>
+          <option value="m4a">→ M4A (slow)</option>
+        </select>
         <button class="dl-btn" data-share="${t.id}">📤</button>
         <button class="dl-btn danger" data-del="${t.id}">🗑</button>`;
       item.querySelector('[data-dl]').onclick = () => downloadTake(t);
+      const convSel = item.querySelector('[data-convert]');
+      if (convSel){
+        convSel.onchange = async (e) => {
+          const fmt = e.target.value;
+          if (!fmt) return;
+          convSel.disabled = true;
+          const origOpt = convSel.options[0].text;
+          convSel.options[0].text = '⏳ Converting…';
+          try {
+            await handleConvert(t, fmt);
+            convSel.options[0].text = origOpt;
+            convSel.value = '';
+          } catch(err){
+            convSel.options[0].text = '⚠ ' + err.message.slice(0, 30);
+            setTimeout(() => { convSel.options[0].text = origOpt; convSel.value = ''; }, 3500);
+          }
+          convSel.disabled = false;
+        };
+      }
       item.querySelector('[data-share]').onclick = () => shareTake(t);
       item.querySelector('[data-del]').onclick = async () => {
         if (!confirm('Delete take?')) return;
@@ -334,6 +361,25 @@ async function loadLocal(){
       list.appendChild(item);
     }
   } catch(e){ showError('Local: ' + e.message); }
+}
+
+async function handleConvert(t, fmt){
+  if (!window.OrriphaelAudioConvert){
+    throw new Error('Audio Convert module not loaded');
+  }
+  const support = OrriphaelAudioConvert.supportedFormats();
+  if (!support[fmt]){
+    throw new Error(fmt.toUpperCase() + ' not supported in this browser');
+  }
+  if (fmt === 'm4a'){
+    const ok = confirm('M4A conversion is REAL-TIME (a 3-minute take takes 3 minutes to convert).\nContinue?');
+    if (!ok) return;
+  }
+  toast('Converting to ' + fmt.toUpperCase() + '…');
+  const blob = await OrriphaelAudioConvert.convert(t.blob, fmt);
+  const base = (t.name || 'take').replace(/[^a-z0-9]/gi, '_').slice(0, 60);
+  OrriphaelAudioConvert.download(blob, base + '.' + fmt);
+  toast('✅ Downloaded ' + fmt.toUpperCase() + ' (' + (blob.size/1024).toFixed(0) + ' KB)');
 }
 
 function extFromMime(m){
