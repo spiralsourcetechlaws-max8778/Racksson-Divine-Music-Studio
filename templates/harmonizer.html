@@ -343,7 +343,8 @@ function buildChakraBank(){
       const g = ctx.createGain();
       g.gain.value = 0.0001;
       o.connect(g);
-      g.connect(window.Orriphael.master);
+      // H-C2 fix: route through finalOutput so 'Output route' dropdown applies
+      g.connect(finalOutput || window.Orriphael.master);
       o.start();
       const now = ctx.currentTime;
       g.gain.linearRampToValueAtTime(0.15, now + 0.05);
@@ -434,7 +435,12 @@ function wireUI(){
     }
   };
 
-  $('harmStop').onclick = () => {
+  $('harmStop').onclick = async () => {
+    // H-C1 fix: if recording is active, cancel it cleanly before stopping audio
+    if (recActive && window.OrriphaelRecord && window.OrriphaelRecord.cancel){
+      try { window.OrriphaelRecord.cancel(); } catch(e){}
+      recActive = false;
+    }
     if (mic) mic.getTracks().forEach(t => t.stop());
     mic = null;
     if (source){ try { source.disconnect(); } catch(e){} source = null; }
@@ -442,15 +448,22 @@ function wireUI(){
     voiceNodes.forEach(v => { try { v.g.disconnect(); } catch(e){} try { v.d.disconnect(); } catch(e){} });
     voiceNodes = [];
     if (mixGain){ try { mixGain.disconnect(); } catch(e){} mixGain = null; }
+    // H-M1 fix: stop chakra drone too (was previously left running)
+    if (chakraOsc){
+      try { chakraOsc.stop(); } catch(e){}
+      try { chakraOsc.disconnect(); } catch(e){}
+      chakraOsc = null;
+    }
+    if (chakraGain){
+      try { chakraGain.disconnect(); } catch(e){}
+      chakraGain = null;
+    }
     $('harmStatus').textContent = 'Stopped';
     $('harmMic').disabled = false;
     $('harmStop').disabled = true;
     $('harmRec').disabled = true;
-    if (recActive){
-      recActive = false;
-      $('harmRec').classList.remove('recording');
-      $('harmRec').textContent = '🔴 Record';
-    }
+    $('harmRec').classList.remove('recording');
+    $('harmRec').textContent = '🔴 Record';
   };
 
   // Rec button
