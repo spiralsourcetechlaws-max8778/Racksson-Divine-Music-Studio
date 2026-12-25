@@ -41,6 +41,8 @@ MODULES = {
     'export_pro': 'v2',
     'lab': 'v2',
     'drums': 'v2',
+    'harmonizer': 'v2',
+    'harmonizer_fx': 'v2',
     'fx': 'v2',
     'instrumentals': 'v2',
     'analysis': 'v2',
@@ -267,10 +269,10 @@ def studio_pro(): return render_template('studio_pro.html', title="Studio Pro 3.
 def mixer(): return render_template('mixer.html', title="Mixer")
 
 @app.route('/harmonizer')
-def harmonizer(): return render_template('harmonizer.html', title="Harmonizer")
+def harmonizer(): return render_template('harmonizer.html', title="Harmonizer V2")
 
 @app.route('/harmonizer-fx')
-def harmonizer_fx(): return render_template('harmonizer-fx.html', title="Harmonizer FX")
+def harmonizer_fx(): return render_template('harmonizer-fx.html', title="Harmonizer FX V2")
 
 @app.route('/instrumentals')
 def instrumentals(): return render_template('instrumentals.html', title="Instrumental Pads V2")

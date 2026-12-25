@@ -1,62 +1,161 @@
 {% extends "base.html" %}
 {% block head %}
+<title>Orriphael · Harmonizer V2</title>
 <style>
-.harm-wrap{max-width:1000px;margin:0 auto;padding:16px}
-.harm-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;padding:20px;margin-bottom:16px}
-.harm-panel h3{color:var(--gold);margin-top:0}
-.harm-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;padding:12px 16px;
-  border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;white-space:pre-wrap}
-.harm-chakra{background:linear-gradient(145deg,#1e1a2f,#0f0c1a);border:1px solid rgba(212,175,55,.25);
-  border-radius:16px;padding:14px;text-align:center;cursor:pointer;transition:.15s;user-select:none}
+.harm-wrap{max-width:1200px;margin:0 auto;padding:16px}
+.harm-hero{text-align:center;padding:14px 0}
+.harm-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px;font-size:1.5rem}
+.harm-hero p{text-align:center;color:#8a8478;margin:0 0 14px;font-size:.88rem}
+.harm-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
+  padding:12px 16px;border-radius:12px;margin:12px 0;
+  font-family:monospace;font-size:.8rem;white-space:pre-wrap}
+.harm-loading{text-align:center;padding:40px;color:#8a8478}
+.harm-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:20px;
+  padding:16px;margin-bottom:14px}
+.harm-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:1rem}
+.harm-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.harm-grid-2{grid-template-columns:1fr}}
+.harm-btn{padding:8px 16px;border-radius:20px;background:#1e1e2c;
+  border:1px solid #2a2a3a;color:#e6e1d5;font-weight:600;cursor:pointer;
+  transition:.15s;font-size:.82rem;min-height:38px;
+  display:inline-flex;align-items:center;gap:6px}
+.harm-btn:hover{border-color:var(--gold);color:var(--gold)}
+.harm-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
+  color:#0a0a0a;border:none;font-weight:700}
+.harm-btn.rec{background:#c0392b;border-color:#c0392b;color:#fff}
+.harm-btn.rec.recording{animation:opPulse 1.5s infinite}
+.harm-btn:disabled{opacity:.4;cursor:not-allowed}
+.harm-select{background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;
+  border-radius:8px;padding:6px 10px;font-size:.82rem;min-width:150px}
+.harm-label{color:#aaa;font-size:.8rem;display:flex;align-items:center;gap:6px;flex-direction:column;align-items:flex-start}
+.harm-label input[type="range"]{width:100%}
+.harm-value{color:var(--gold);font-family:monospace;font-size:.72rem}
+.harm-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.harm-ctrl{margin:6px 0}
+.harm-ctrl label{display:flex;justify-content:space-between;color:#aaa;font-size:.75rem;margin-bottom:3px}
+.harm-ctrl label .val{color:var(--gold);font-family:monospace}
+.harm-ctrl input[type="range"]{width:100%}
+.harm-status{color:#8a8478;font-family:monospace;font-size:.8rem;margin-top:10px;min-height:20px}
+.harm-viz{width:100%;height:120px;background:#0a0a12;border-radius:12px;
+  border:1px solid #2a2a3a;display:block}
+.harm-chakra-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.harm-chakra{background:linear-gradient(145deg,#1e1a2f,#0f0c1a);
+  border:1px solid rgba(212,175,55,.25);border-radius:14px;padding:12px;
+  text-align:center;cursor:pointer;transition:.12s;user-select:none}
 .harm-chakra:hover{border-color:var(--gold);transform:translateY(-2px)}
 .harm-chakra:active{transform:scale(.97);background:#2a2340}
-.harm-chakra .hz{color:#8a8478;font-family:monospace;font-size:.7rem}
-.harm-chakra .nm{color:var(--gold);font-weight:600;font-size:.9rem}
+.harm-chakra .nm{color:var(--gold);font-weight:600;font-size:.85rem}
+.harm-chakra .hz{color:#8a8478;font-family:monospace;font-size:.68rem;margin-top:2px}
+.harm-chakra.playing{box-shadow:0 0 12px currentColor}
+.harm-route-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 </style>
 {% endblock %}
+
 {% block content %}
 <div class="harm-wrap">
-  <h2 style="color:var(--gold);font-family:'Cinzel Decorative',serif;text-align:center;">🧘 Chakra Harmonizer</h2>
-  <p style="text-align:center;color:#aaa;">Live pitch shifter · formant voices · chakra tuning</p>
+  <div class="harm-hero">
+    <h1>🧘 Chakra Harmonizer V2</h1>
+    <p>Live voice layering · chakra drone mix · presets · record · route to mixer</p>
+  </div>
 
   <div id="harmError" class="harm-error" style="display:none;"></div>
-  <div id="harmLoading" style="text-align:center;padding:40px;color:#8a8478;">⏳ Loading…</div>
+  <div id="harmLoading" class="harm-loading">⏳ Loading…</div>
 
   <div id="harmMain" style="display:none;">
-    <div style="display:flex;gap:20px;flex-wrap:wrap;">
-      <div class="harm-panel" style="flex:1;min-width:280px;">
+    <div class="harm-grid-2">
+      <div class="harm-panel">
         <h3>🎤 Microphone Input</h3>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="harmMic" class="btn gold">🎤 Start Microphone</button>
-          <button id="harmStop" class="btn" disabled>⏹ Stop</button>
+        <div class="harm-route-row">
+          <button id="harmMic" class="harm-btn gold">🎤 Start Microphone</button>
+          <button id="harmStop" class="harm-btn" disabled>⏹ Stop</button>
+          <button id="harmRec" class="harm-btn rec" disabled>🔴 Record</button>
         </div>
-        <div style="margin-top:18px;">
-          <label style="color:#aaa;font-size:.8rem;display:block;">Pitch Shift (cents)</label>
-          <input type="range" id="harmPitch" min="-1200" max="1200" value="0" step="5" style="width:100%;">
-          <span id="harmPitchVal" style="display:block;text-align:center;color:var(--gold);font-family:monospace;">0</span>
-        </div>
-        <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;">
-          <label style="color:#aaa;font-size:.8rem;">Voices
-            <input type="number" id="harmVoices" value="3" min="1" max="8" style="width:60px;margin-left:6px;">
+        <div class="harm-route-row" style="margin-top:10px;">
+          <label class="harm-label" style="flex:1;">
+            Preset
+            <select id="harmPreset" class="harm-select" style="width:100%;">
+              <option value="">— Custom —</option>
+              <option value="doubler">🎙 Voice Doubler</option>
+              <option value="choir">🎼 Choir</option>
+              <option value="angelic">👼 Angelic</option>
+              <option value="wide">🌊 Wide Stereo</option>
+              <option value="clean">✨ Clean</option>
+            </select>
           </label>
-          <label style="color:#aaa;font-size:.8rem;">Mix
-            <input type="range" id="harmMix" min="0" max="1" step="0.01" value="0.7" style="width:100px;vertical-align:middle;">
-          </label>
         </div>
-        <div id="harmStatus" style="margin-top:14px;color:#8a8478;font-size:.85rem;">Ready</div>
+
+        <div class="harm-controls">
+          <div class="harm-ctrl">
+            <label>Voices <span class="val" id="harmVoicesVal">3</span></label>
+            <input type="range" id="harmVoices" min="1" max="8" step="1" value="3">
+          </div>
+          <div class="harm-ctrl">
+            <label>Voice Spread (ms) <span class="val" id="harmSpreadVal">20</span></label>
+            <input type="range" id="harmSpread" min="0" max="80" step="1" value="20">
+          </div>
+          <div class="harm-ctrl">
+            <label>Dry/Wet Mix <span class="val" id="harmMixVal">0.70</span></label>
+            <input type="range" id="harmMix" min="0" max="1" step="0.01" value="0.7">
+          </div>
+          <div class="harm-ctrl">
+            <label>Formant Boost (dB) <span class="val" id="harmFormantVal">0</span></label>
+            <input type="range" id="harmFormant" min="0" max="12" step="0.5" value="0">
+          </div>
+        </div>
+
+        <div class="harm-route-row" style="margin-top:10px;">
+          <label class="harm-label" style="flex:1;">
+            🎛 Output route
+            <select id="harmRoute" class="harm-select" style="width:100%;">
+              <option value="master">Master</option>
+              <option value="ch5">ch5 · Pad</option>
+              <option value="ch6">ch6 · Arp</option>
+              <option value="ch16">ch16 · Aux2</option>
+            </select>
+          </label>
+          <label class="harm-label" style="flex:1;">
+            🌀 Chakra drone
+            <select id="harmChakraMix" class="harm-select" style="width:100%;">
+              <option value="0">Off</option>
+              <option value="139">🌍 Root · 139 Hz</option>
+              <option value="417">🍊 Sacral · 417 Hz</option>
+              <option value="528">☀️ Solar · 528 Hz</option>
+              <option value="639">💚 Heart · 639 Hz</option>
+              <option value="741">🎤 Throat · 741 Hz</option>
+              <option value="852">👁️ 3rd Eye · 852 Hz</option>
+              <option value="963">👑 Crown · 963 Hz</option>
+              <option value="432">🎵 A=432 · 432 Hz</option>
+            </select>
+          </label>
+          <div class="harm-ctrl" style="flex:1;min-width:140px;">
+            <label>Drone level <span class="val" id="harmChakraLevelVal">0.10</span></label>
+            <input type="range" id="harmChakraLevel" min="0" max="0.3" step="0.01" value="0.1">
+          </div>
+        </div>
+
+        <div id="harmStatus" class="harm-status">Ready</div>
       </div>
 
-      <div class="harm-panel" style="flex:1;min-width:280px;">
-        <h3>📊 Visualizer</h3>
-        <canvas id="harmCanvas" width="400" height="120" style="width:100%;background:#0a0a12;border-radius:14px;border:1px solid #2a2a3a;"></canvas>
+      <div class="harm-panel">
+        <h3>📊 Live Output</h3>
+        <canvas id="harmCanvas" class="harm-viz" width="400" height="120"></canvas>
+        <div style="color:#8a8478;font-size:.72rem;margin-top:6px;font-family:monospace;">
+          Real-time FFT · gold bars = master bus output
+        </div>
       </div>
     </div>
 
-    <h3 style="color:var(--gold);margin-top:32px;">🌀 Chakra Frequency Bank</h3>
-    <div id="chakraBank" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;"></div>
+    <div class="harm-panel">
+      <h3>🌀 Chakra Frequency Bank</h3>
+      <p style="color:#8a8478;font-size:.78rem;margin:0 0 10px;">
+        Click a chakra to play a one-shot 1.8s tone at that frequency
+      </p>
+      <div class="harm-chakra-grid" id="chakraBank"></div>
+    </div>
   </div>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 (function(){
@@ -64,116 +163,412 @@
 const $ = id => document.getElementById(id);
 const errBox = $('harmError'), loading = $('harmLoading'), main = $('harmMain');
 
+// ============================================================
+// Module-scope state
+// ============================================================
+let ctx = null;
+let mic = null;
+let source = null;
+let finalOutput = null;   // everything goes here, then → destination
+let dryGain = null;
+let mixGain = null;
+let formantFilter = null;
+let voiceNodes = [];
+let chakraOsc = null;
+let chakraGain = null;
+let recActive = false;
+let currentRoute = 'master';
+
+// ============================================================
+// Presets
+// ============================================================
+const PRESETS = {
+  doubler:  { voices: 2, spread: 12, mix: 0.55, formant: 2 },
+  choir:    { voices: 6, spread: 40, mix: 0.75, formant: 4 },
+  angelic:  { voices: 8, spread: 55, mix: 0.85, formant: 6 },
+  wide:     { voices: 4, spread: 65, mix: 0.70, formant: 0 },
+  clean:    { voices: 1, spread: 0,  mix: 0.15, formant: 0 },
+};
+
 function fail(msg){
   errBox.style.display = 'block';
   errBox.textContent = '⚠ ' + msg;
   loading.style.display = 'none';
+  console.error('[HarmonizerV2]', msg);
 }
 
+// ============================================================
+// Output routing helper
+// ============================================================
+function connectFinalOutput(){
+  if (!finalOutput || !ctx) return;
+  try { finalOutput.disconnect(); } catch(e){}
+  if (currentRoute === 'master'){
+    finalOutput.connect(window.Orriphael.master);
+  } else {
+    try {
+      if (window.OrriphaelChannelState) window.OrriphaelChannelState.ensureTracks(16);
+      else window.Orriphael.createTrack(currentRoute, { label: currentRoute });
+      const tr = window.Orriphael.tracks.get(currentRoute);
+      if (tr && tr.nodes && tr.nodes.input){
+        finalOutput.connect(tr.nodes.input);
+      } else {
+        finalOutput.connect(window.Orriphael.master);
+      }
+    } catch(e){
+      finalOutput.connect(window.Orriphael.master);
+    }
+  }
+}
+
+// ============================================================
+// Build voices — full rebuild on param change (voices/spread)
+// ============================================================
+function buildVoices(n, spreadMs){
+  if (!source || !finalOutput) return;
+
+  // Tear down old voices
+  voiceNodes.forEach(v => {
+    try { v.g.disconnect(); } catch(e){}
+    try { v.d.disconnect(); } catch(e){}
+  });
+  voiceNodes = [];
+  if (mixGain){ try { mixGain.disconnect(); } catch(e){} mixGain = null; }
+
+  const now = ctx.currentTime;
+  mixGain = ctx.createGain();
+  mixGain.gain.value = parseFloat($('harmMix').value);
+  mixGain.connect(formantFilter);
+
+  const spread = spreadMs / 1000;
+  const mid = (n - 1) / 2;
+  for (let i = 0; i < n; i++){
+    const d = ctx.createDelay(0.5);
+    const offset = n === 1 ? 0 : ((i - mid) / Math.max(1, mid)) * spread;
+    d.delayTime.value = Math.max(0.001, 0.015 + offset);
+    const g = ctx.createGain();
+    g.gain.value = 1 / n;
+    source.connect(d);
+    d.connect(g);
+    g.connect(mixGain);
+    voiceNodes.push({ d, g });
+  }
+}
+
+// ============================================================
+// Mix slider — adjust gain only (no rebuild)
+// ============================================================
+function updateMix(v){
+  if (mixGain) mixGain.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  if (dryGain) dryGain.gain.setTargetAtTime(1 - v, ctx.currentTime, 0.02);
+}
+
+// ============================================================
+// Spread slider — adjust delay times only (no rebuild)
+// ============================================================
+function updateSpread(spreadMs){
+  const n = voiceNodes.length;
+  const spread = spreadMs / 1000;
+  const mid = (n - 1) / 2;
+  voiceNodes.forEach((v, i) => {
+    const offset = n === 1 ? 0 : ((i - mid) / Math.max(1, mid)) * spread;
+    const t = Math.max(0.001, 0.015 + offset);
+    try { v.d.delayTime.setTargetAtTime(t, ctx.currentTime, 0.03); } catch(e){}
+  });
+}
+
+// ============================================================
+// Formant boost — peaking filter at 800-3000 Hz
+// ============================================================
+function updateFormant(db){
+  if (!formantFilter) return;
+  formantFilter.gain.setTargetAtTime(db, ctx.currentTime, 0.03);
+}
+
+// ============================================================
+// Chakra drone mix — sustained oscillator under voice
+// ============================================================
+function updateChakraMix(freq, level){
+  if (chakraOsc){
+    try { chakraOsc.stop(); } catch(e){}
+    try { chakraOsc.disconnect(); } catch(e){}
+    chakraOsc = null;
+  }
+  if (chakraGain){
+    try { chakraGain.disconnect(); } catch(e){}
+    chakraGain = null;
+  }
+  if (!freq || freq <= 0 || !finalOutput) return;
+  chakraOsc = ctx.createOscillator();
+  chakraOsc.type = 'sine';
+  chakraOsc.frequency.value = freq;
+  chakraGain = ctx.createGain();
+  chakraGain.gain.value = 0.0001;
+  chakraOsc.connect(chakraGain);
+  chakraGain.connect(finalOutput);
+  chakraOsc.start();
+  chakraGain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.5);
+}
+
+function updateChakraLevel(level){
+  if (chakraGain) chakraGain.gain.setTargetAtTime(level, ctx.currentTime, 0.05);
+}
+
+// ============================================================
+// Chakra bank one-shots
+// ============================================================
+function buildChakraBank(){
+  const CH = [
+    { n:'Root',      h:139, c:'#8B0000' },
+    { n:'Sacral',    h:417, c:'#FFA500' },
+    { n:'Solar',     h:528, c:'#FFD700' },
+    { n:'Heart',     h:639, c:'#3ddc84' },
+    { n:'Throat',    h:741, c:'#00BFFF' },
+    { n:'Third Eye', h:852, c:'#7B68EE' },
+    { n:'Crown',     h:963, c:'#c084fc' },
+    { n:'A=432',     h:432, c:'#FFD966' },
+  ];
+  const bank = $('chakraBank');
+  bank.innerHTML = '';
+  CH.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'harm-chakra';
+    el.style.color = c.c;
+    el.style.borderColor = c.c + '40';
+    el.innerHTML = '<div class="nm" style="color:' + c.c + ';">' + c.n + '</div><div class="hz">' + c.h + ' Hz</div>';
+    el.onclick = () => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = c.h;
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      o.connect(g);
+      g.connect(window.Orriphael.master);
+      o.start();
+      const now = ctx.currentTime;
+      g.gain.linearRampToValueAtTime(0.15, now + 0.05);
+      g.gain.setValueAtTime(0.15, now + 1.5);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+      el.classList.add('playing');
+      setTimeout(() => el.classList.remove('playing'), 1800);
+      setTimeout(() => { try { o.stop(); } catch(e){} }, 2000);
+    };
+    bank.appendChild(el);
+  });
+}
+
+// ============================================================
+// Preset application
+// ============================================================
+function applyPreset(name){
+  const p = PRESETS[name];
+  if (!p) return;
+  $('harmVoices').value = p.voices;
+  $('harmVoicesVal').textContent = p.voices;
+  $('harmSpread').value = p.spread;
+  $('harmSpreadVal').textContent = p.spread;
+  $('harmMix').value = p.mix;
+  $('harmMixVal').textContent = p.mix.toFixed(2);
+  $('harmFormant').value = p.formant;
+  $('harmFormantVal').textContent = p.formant;
+  if (source) buildVoices(p.voices, p.spread);
+  updateMix(p.mix);
+  updateFormant(p.formant);
+}
+
+// ============================================================
+// Boot
+// ============================================================
 async function boot(){
   try {
     if (!window.Orriphael) throw new Error('orriphael-engine.js not loaded');
     if (window.OrriphaelEnsureAudio) await window.OrriphaelEnsureAudio();
     else await window.Orriphael.init();
+    ctx = window.Orriphael.ctx;
 
-    const ctx = Orriphael.ctx;
-    let mic = null, source = null, voiceNodes = [], mixGain = null;
+    // Build the final chain once: finalOutput → formantFilter → destination
+    finalOutput = ctx.createGain();
+    finalOutput.gain.value = 1;
+    formantFilter = ctx.createBiquadFilter();
+    formantFilter.type = 'peaking';
+    formantFilter.frequency.value = 1500;
+    formantFilter.Q.value = 1.2;
+    formantFilter.gain.value = 0;
+    formantFilter.connect(finalOutput);
+    connectFinalOutput();
 
-    function buildVoices(n){
-      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
-      voiceNodes = [];
-      if (mixGain) try { mixGain.disconnect(); } catch(e){}
-      if (!source) return;
-      mixGain = ctx.createGain();
-      mixGain.gain.value = parseFloat($('harmMix').value);
-      mixGain.connect(Orriphael.master);
-      const dry = ctx.createGain();
-      dry.gain.value = 1 - parseFloat($('harmMix').value);
-      source.connect(dry); dry.connect(Orriphael.master);
-      for (let i = 0; i < n; i++){
-        const d = ctx.createDelay(0.05);
-        d.delayTime.value = 0.015 + i * 0.007;
-        const g = ctx.createGain();
-        g.gain.value = 1 / n;
-        source.connect(d); d.connect(g); g.connect(mixGain);
-        voiceNodes.push({d, g});
-      }
-    }
-
-    $('harmMic').onclick = async () => {
-      try {
-        mic = await navigator.mediaDevices.getUserMedia({audio:true});
-        source = ctx.createMediaStreamSource(mic);
-        buildVoices(parseInt($('harmVoices').value));
-        $('harmStatus').textContent = '🎤 Active';
-        $('harmMic').disabled = true;
-        $('harmStop').disabled = false;
-      } catch(e){
-        $('harmStatus').textContent = '❌ ' + e.message;
-      }
-    };
-
-    $('harmStop').onclick = () => {
-      if (mic) mic.getTracks().forEach(t => t.stop());
-      mic = null; source = null;
-      voiceNodes.forEach(v => { try { v.g.disconnect(); v.d.disconnect(); } catch(e){} });
-      voiceNodes = [];
-      $('harmStatus').textContent = 'Stopped';
-      $('harmMic').disabled = false;
-      $('harmStop').disabled = true;
-    };
-
-    $('harmPitch').oninput = e => {
-      $('harmPitchVal').textContent = e.target.value;
-      const f = Math.pow(2, parseInt(e.target.value) / 1200);
-      voiceNodes.forEach((v, i) => { v.d.delayTime.value = (0.015 + i * 0.007) * f; });
-    };
-    $('harmVoices').oninput = e => { if (source) buildVoices(parseInt(e.target.value)); };
-    $('harmMix').oninput = e => { if (source) buildVoices(parseInt($('harmVoices').value)); };
-
-    // Chakra bank
-    const CH = [
-      {n:'Root', h:139, c:'#8B0000'}, {n:'Sacral', h:417, c:'#FFA500'},
-      {n:'Solar', h:528, c:'#FFD700'}, {n:'Heart', h:639, c:'#3ddc84'},
-      {n:'Throat', h:741, c:'#00BFFF'}, {n:'Third Eye', h:852, c:'#7B68EE'},
-      {n:'Crown', h:963, c:'#c084fc'}, {n:'A=432', h:432, c:'#FFD966'}
-    ];
-    const bank = $('chakraBank');
-    CH.forEach(c => {
-      const el = document.createElement('div');
-      el.className = 'harm-chakra';
-      el.innerHTML = `<div class="nm">${c.n}</div><div class="hz">${c.h} Hz</div>`;
-      el.onclick = () => {
-        const o = ctx.createOscillator();
-        o.type = 'sine'; o.frequency.value = c.h;
-        const g = ctx.createGain(); g.gain.value = 0.0001;
-        o.connect(g); g.connect(Orriphael.master); o.start();
-        g.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.05);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.8);
-        setTimeout(() => { try { o.stop(); } catch(e){} }, 2000);
-      };
-      bank.appendChild(el);
-    });
-
-    // Visualizer
-    const cv = $('harmCanvas'), c2 = cv.getContext('2d');
-    const an = Orriphael.analyser;
-    const buf = new Uint8Array(an.frequencyBinCount);
-    (function draw(){
-      an.getByteFrequencyData(buf);
-      c2.fillStyle = '#0a0a12'; c2.fillRect(0, 0, cv.width, cv.height);
-      const bw = cv.width / 64;
-      for (let i = 0; i < 64; i++){
-        const v = buf[i] / 255, h = v * cv.height;
-        c2.fillStyle = `hsl(${45 + v * 60},80%,${30 + v * 40}%)`;
-        c2.fillRect(i * bw, cv.height - h, bw - 1, h);
-      }
-      requestAnimationFrame(draw);
-    })();
+    buildChakraBank();
+    wireUI();
+    startVisualizer();
 
     loading.style.display = 'none';
     main.style.display = 'block';
-  } catch (err) { fail(err.message); }
+  } catch(e){ fail(e.message); }
+}
+
+// ============================================================
+// UI wiring
+// ============================================================
+function wireUI(){
+  $('harmMic').onclick = async () => {
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      source = ctx.createMediaStreamSource(mic);
+
+      // Dry path — source → dryGain → formantFilter
+      dryGain = ctx.createGain();
+      dryGain.gain.value = 1 - parseFloat($('harmMix').value);
+      source.connect(dryGain);
+      dryGain.connect(formantFilter);
+
+      // Wet voices
+      buildVoices(parseInt($('harmVoices').value), parseFloat($('harmSpread').value));
+      updateMix(parseFloat($('harmMix').value));
+
+      $('harmStatus').textContent = '🎤 Active — speak or sing into microphone';
+      $('harmMic').disabled = true;
+      $('harmStop').disabled = false;
+      $('harmRec').disabled = false;
+    } catch(e){
+      $('harmStatus').textContent = '❌ ' + e.message;
+    }
+  };
+
+  $('harmStop').onclick = () => {
+    if (mic) mic.getTracks().forEach(t => t.stop());
+    mic = null;
+    if (source){ try { source.disconnect(); } catch(e){} source = null; }
+    if (dryGain){ try { dryGain.disconnect(); } catch(e){} dryGain = null; }
+    voiceNodes.forEach(v => { try { v.g.disconnect(); } catch(e){} try { v.d.disconnect(); } catch(e){} });
+    voiceNodes = [];
+    if (mixGain){ try { mixGain.disconnect(); } catch(e){} mixGain = null; }
+    $('harmStatus').textContent = 'Stopped';
+    $('harmMic').disabled = false;
+    $('harmStop').disabled = true;
+    $('harmRec').disabled = true;
+    if (recActive){
+      recActive = false;
+      $('harmRec').classList.remove('recording');
+      $('harmRec').textContent = '🔴 Record';
+    }
+  };
+
+  // Rec button
+  $('harmRec').onclick = async () => {
+    if (!window.OrriphaelRecord){
+      $('harmStatus').textContent = '⚠ Recorder not loaded';
+      return;
+    }
+    if (!recActive){
+      const r = await window.OrriphaelRecord.start({ instrument: 'Chakra Harmonizer', bpm: window.Orriphael.bpm });
+      if (!r.ok){ $('harmStatus').textContent = '❌ ' + r.error; return; }
+      recActive = true;
+      $('harmRec').classList.add('recording');
+      $('harmRec').textContent = '⏹ Stop & Save';
+      $('harmStatus').textContent = '🔴 Recording harmonized output…';
+    } else {
+      const take = await window.OrriphaelRecord.stop();
+      recActive = false;
+      $('harmRec').classList.remove('recording');
+      $('harmRec').textContent = '🔴 Record';
+      if (take){
+        $('harmStatus').textContent = '✅ Saved: ' + take.name;
+        window.dispatchEvent(new Event('orriphael:take-added'));
+      } else $('harmStatus').textContent = 'Stopped';
+    }
+  };
+
+  // Voice controls
+  $('harmVoices').oninput = e => {
+    const n = parseInt(e.target.value);
+    $('harmVoicesVal').textContent = n;
+    if (source) buildVoices(n, parseFloat($('harmSpread').value));
+    $('harmPreset').value = '';   // custom
+  };
+  $('harmSpread').oninput = e => {
+    const ms = parseFloat(e.target.value);
+    $('harmSpreadVal').textContent = ms;
+    if (source) updateSpread(ms);
+    $('harmPreset').value = '';
+  };
+  $('harmMix').oninput = e => {
+    const v = parseFloat(e.target.value);
+    $('harmMixVal').textContent = v.toFixed(2);
+    updateMix(v);
+    $('harmPreset').value = '';
+  };
+  $('harmFormant').oninput = e => {
+    const db = parseFloat(e.target.value);
+    $('harmFormantVal').textContent = db;
+    updateFormant(db);
+    $('harmPreset').value = '';
+  };
+
+  // Preset selector
+  $('harmPreset').onchange = e => {
+    if (e.target.value) applyPreset(e.target.value);
+  };
+
+  // Route selector
+  $('harmRoute').onchange = e => {
+    currentRoute = e.target.value;
+    connectFinalOutput();
+    if (window.OrriphaelChannelState) window.OrriphaelChannelState.setRoute('harmonizer', currentRoute);
+    $('harmStatus').textContent = '🎛 Output → ' + currentRoute;
+  };
+
+  // Chakra mix (sustained drone under voice)
+  $('harmChakraMix').onchange = e => {
+    const freq = parseFloat(e.target.value);
+    const level = parseFloat($('harmChakraLevel').value);
+    updateChakraMix(freq, level);
+    if (freq > 0){
+      $('harmStatus').textContent = '🌀 Chakra drone ' + freq + ' Hz active';
+    } else {
+      $('harmStatus').textContent = 'Chakra drone off';
+    }
+  };
+  $('harmChakraLevel').oninput = e => {
+    const level = parseFloat(e.target.value);
+    $('harmChakraLevelVal').textContent = level.toFixed(2);
+    updateChakraLevel(level);
+  };
+
+  // Restore saved route
+  if (window.OrriphaelChannelState){
+    const savedRoute = window.OrriphaelChannelState.getRoute('harmonizer');
+    if (savedRoute && $('harmRoute').querySelector('option[value="' + savedRoute + '"]')){
+      $('harmRoute').value = savedRoute;
+      currentRoute = savedRoute;
+      connectFinalOutput();
+    }
+  }
+}
+
+// ============================================================
+// Visualizer — from engine's analyser (master bus)
+// ============================================================
+function startVisualizer(){
+  const cv = $('harmCanvas');
+  if (!cv || !window.Orriphael.analyser) return;
+  const c2 = cv.getContext('2d');
+  const an = window.Orriphael.analyser;
+  const buf = new Uint8Array(an.frequencyBinCount);
+
+  function draw(){
+    an.getByteFrequencyData(buf);
+    c2.fillStyle = '#0a0a12';
+    c2.fillRect(0, 0, cv.width, cv.height);
+    const bw = cv.width / 64;
+    for (let i = 0; i < 64; i++){
+      const v = buf[Math.floor(i * buf.length / 64)] / 255;
+      const h = v * cv.height;
+      c2.fillStyle = 'hsl(' + (45 + v * 60) + ',80%,' + (30 + v * 40) + '%)';
+      c2.fillRect(i * bw, cv.height - h, bw - 1, h);
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
