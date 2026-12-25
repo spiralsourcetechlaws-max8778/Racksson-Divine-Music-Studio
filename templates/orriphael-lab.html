@@ -247,7 +247,8 @@ function startLab(){
     { id:'pads',      label:'🌫 Pads',             names:I.PADS||[] },
     { id:'world',     label:'🌍 World & Sacred',  names:I.WORLD||[] },
     { id:'synth',     label:'🌌 Synths',          names:I.SYNTHS||[] },
-    { id:'bass',      label:'🎸 Bass',            names:I.BASS||[] }
+    { id:'bass',      label:'🎸 Bass',            names:I.BASS||[] },
+    { id:'traditional', label:'🇰🇪 Traditional',   names:I.TRADITIONAL||[] }
   ];
   const CATS = ALL_CATS.filter(c => c.names.length > 0);
   if (!CATS.length) throw new Error('No instrument categories available');

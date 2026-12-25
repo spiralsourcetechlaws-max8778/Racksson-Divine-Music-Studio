@@ -1,6 +1,6 @@
 # 🎼 Orriphael — Divine Music Studio
 
-> A full-featured, browser-native DAW · 117 instrument engines · compose → master → deliver
+> A full-featured, browser-native DAW · 123 instrument engines · compose → master → deliver
 
 ![Version](https://img.shields.io/badge/version-5.0.0-d4af37?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
@@ -76,7 +76,7 @@ The full production pipeline is here:
 
 ### 📊 Instrument Count
 
-**117 engines across 10 categories:**
+**123 engines across 11 categories:**
 
 | Category | Count | Examples |
 |---|---|---|
@@ -90,6 +90,7 @@ The full production pipeline is here:
 | Tuned Percussion | 7 | Timpani, Xylophone, Vibraphone, Glockenspiel |
 | World Percussion | 8 | Tabla, Djembe, Congas, Taiko |
 | Pads | 4 | Warm, Glass, Sweep, Choir |
+| 🇰🇪 Traditional | 6 | Kihembe · Njingiri · Kigamba · Coro · Muturiru · Wandindi |
 
 > Note: marketing materials elsewhere in the app say "133" — the real loaded count is **117**. The Lab count display is dynamic and always reflects actual loaded engines.
 
