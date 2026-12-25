@@ -1,5 +1,13 @@
 /**
- * Orriphael Collaboration — WebSocket client
+ * Orriphael Collaboration — WebSocket client (v2)
+ *
+ * Fixes vs v1:
+ *   • user_joined deduplicates by sid (reconnect-safe)
+ *   • disconnect() uses Socket.IO ack + 500ms fallback
+ *   • connect() no-ops if already connected (prevents double socket)
+ *   • connect_error handler → surfaces failure to onError callback
+ *   • user_list normalized — every entry gets sid (defense-in-depth)
+ *   • New helpers: getUserCount, getOtherUsers, isMe
  */
 (function(){
 'use strict';
@@ -17,15 +25,26 @@ const Collab = {
   onChat: null,
   onConnect: null,
   onDisconnect: null,
+  onError: null,
 
   async connect(projectId, username, userId){
     if (typeof io === 'undefined'){
       throw new Error('Socket.IO client not loaded — add <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>');
     }
+    // v2: guard against double-connect (was possible in v1)
+    if (this.socket && this.connected){
+      return;
+    }
+    // Clear any stale socket before reconnecting
+    if (this.socket){
+      try { this.socket.disconnect(); } catch(e){}
+      this.socket = null;
+    }
 
     this.projectId = projectId;
     this.username = username || 'Anonymous';
     this.userId = userId;
+    this.users = [];
 
     this.socket = io('/', {
       transports: ['websocket', 'polling'],
@@ -45,15 +64,24 @@ const Collab = {
       if (this.onConnect) this.onConnect();
     });
 
-    this.socket.on('disconnect', () => {
-      this.connected = false;
-      console.log('[Collab] Disconnected');
-      if (this.onDisconnect) this.onDisconnect();
+    // v2: surface connection failures
+    this.socket.on('connect_error', (err) => {
+      console.warn('[Collab] Connect error:', err && err.message);
+      if (this.onError) this.onError(err);
     });
 
+    this.socket.on('disconnect', (reason) => {
+      this.connected = false;
+      console.log('[Collab] Disconnected:', reason);
+      if (this.onDisconnect) this.onDisconnect(reason);
+    });
+
+    // v2: dedupe on join (reconnect-safe)
     this.socket.on('user_joined', (data) => {
       console.log('[Collab] User joined:', data);
-      this.users.push(data);
+      const idx = this.users.findIndex(u => u.sid === data.sid);
+      if (idx >= 0) this.users[idx] = data;
+      else this.users.push(data);
       if (this.onUsersUpdate) this.onUsersUpdate(this.users);
     });
 
@@ -63,9 +91,11 @@ const Collab = {
       if (this.onUsersUpdate) this.onUsersUpdate(this.users);
     });
 
+    // v2: normalize user_list — every entry gets sid (defense-in-depth)
     this.socket.on('user_list', (data) => {
       console.log('[Collab] User list:', data);
-      this.users = data.users || [];
+      const list = (data && data.users) || [];
+      this.users = list.map(u => ({ ...u, sid: u.sid || null }));
       if (this.onUsersUpdate) this.onUsersUpdate(this.users);
     });
 
@@ -84,43 +114,64 @@ const Collab = {
     });
   },
 
+  // v2: emit uses ack callback — waits for server confirmation before socket.disconnect
   disconnect(){
-    if (this.socket){
-      this.socket.emit('leave_project', { project_id: this.projectId });
-      this.socket.disconnect();
-      this.socket = null;
-      this.connected = false;
-    }
+    if (!this.socket) return;
+    const sock = this.socket;
+    const leavePayload = { project_id: this.projectId };
+    this.socket = null;
+    this.connected = false;
+    try {
+      sock.emit('leave_project', leavePayload, () => {
+        try { sock.disconnect(); } catch(e){}
+      });
+    } catch(e){}
+    // Fallback: force disconnect if ack doesn't arrive
+    setTimeout(() => { try { sock.disconnect(); } catch(e){} }, 500);
+  },
+
+  _isConnected(){
+    return this.connected && this.socket && this.socket.connected;
   },
 
   sendNoteEdit(trackId, stepIndex, note){
-    if (!this.connected) return;
+    if (!this._isConnected()) return false;
     this.socket.emit('edit_note', {
       project_id: this.projectId,
       trackId,
       stepIndex,
       note,
     });
+    return true;
   },
 
   sendCursor(x, y){
-    if (!this.connected) return;
+    if (!this._isConnected()) return false;
     this.socket.emit('cursor_move', {
       project_id: this.projectId,
       x, y,
     });
+    return true;
   },
 
   sendChat(message){
-    if (!this.connected) return;
+    if (!this._isConnected()) return false;
     this.socket.emit('chat_message', {
       project_id: this.projectId,
       username: this.username,
       message,
     });
+    return true;
   },
+
+  // v2 helpers — not in v1
+  getUserCount(){ return this.users.length; },
+  getOtherUsers(){
+    return this.users.filter(u => u.username !== this.username);
+  },
+  isMe(user){ return !!(user && user.username === this.username); },
 };
 
 window.OrriphaelCollab = Collab;
-console.log('[Orriphael] Collab client loaded');
+console.log('[Orriphael] Collab client v2 loaded');
 })();

@@ -48,6 +48,7 @@ MODULES = {
     'analysis': 'v2',
     'diagnostics': 'v1.1',
     'downloads': 'v1',
+    'collab': 'v2',
 }
 
 APP_VERSION = '5.0.0'
