@@ -31,6 +31,7 @@ class PianoRollV2 {
     this.scrollY = 0;
     this.zoom = 1;
     this.snap = 2;  // 2 steps = 1/8 note (fixed from v1's mislabeled default)
+    this.romanOverlay = false;  // v2.1 — roman numeral overlay
 
     // Notes
     this.notes = [];
@@ -110,6 +111,16 @@ class PianoRollV2 {
       if (noteName.includes('#')){
         c.fillStyle = 'rgba(0,0,0,0.4)';
         c.fillRect(this.LANE_W, y, W - this.LANE_W, this.ROW_H * this.zoom);
+      }
+      // Scale highlighting (v2.1 — A+C drop)
+      if (window.OrriphaelScaleHarmony && window.OrriphaelScaleHarmony.scale){
+        if (window.OrriphaelScaleHarmony.scale.contains(midi)){
+          c.fillStyle = 'rgba(61,220,132,0.10)';
+          c.fillRect(this.LANE_W, y, W - this.LANE_W, this.ROW_H * this.zoom);
+        } else {
+          c.fillStyle = 'rgba(0,0,0,0.25)';
+          c.fillRect(this.LANE_W, y, W - this.LANE_W, this.ROW_H * this.zoom);
+        }
       }
       c.strokeStyle = 'rgba(255,255,255,0.03)';
       c.beginPath(); c.moveTo(this.LANE_W, y); c.lineTo(W, y); c.stroke();

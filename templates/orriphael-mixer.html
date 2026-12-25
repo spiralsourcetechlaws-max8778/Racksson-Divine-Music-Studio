@@ -141,6 +141,7 @@
       <label>BPM <input id="mxBpm" class="mx-bpm" type="number" value="90" min="40" max="240"></label>
       <button id="mxMetro" class="mx-btn" style="padding:6px 12px;">🕰 Metronome</button>
       <button id="mxResetMeters" class="mx-btn" style="padding:6px 12px;" title="Reset LUFS / TP / LRA accumulation">↻ Reset Meters</button>
+      <button id="mxResetChannels" class="mx-btn" style="padding:6px 12px;color:#ff5a5a;" title="Clear saved channel state">🧹 Reset Channels</button>
       <span class="mx-pos" id="mxPos">001:01:000</span>
     </div>
 
@@ -275,6 +276,7 @@ function buildStrips(){
       </div>
       <button class="mx-strip-load" data-track="${chId}">📼 Load</button>
       <div class="mx-strip-takename" data-takename="${chId}"></div>
+      <div class="mx-strip-takename" data-routed="${chId}" style="color:#3ddc84;"></div>
     `;
     c.appendChild(strip);
   }
@@ -437,6 +439,25 @@ function wireTransport(){
     $('mxMetro').style.background = window.Orriphael.metronome ? '#d4af37' : '';
     $('mxMetro').style.color = window.Orriphael.metronome ? '#000' : '';
   };
+  $('mxResetChannels').onclick = () => {
+    if (!confirm('Clear all saved channel state?\n\nThis resets EQ, sends, volume, pan, mute, solo on all 16 channels to defaults.\nCannot be undone.')) return;
+    if (window.OrriphaelChannelState) window.OrriphaelChannelState.clear();
+    if (window.Orriphael){
+      mixer.channels.forEach((ch, chId) => {
+        try {
+          window.Orriphael.setVolume(chId, 0.8);
+          window.Orriphael.setPan(chId, 0);
+          window.Orriphael.setMute(chId, false);
+          window.Orriphael.setSolo(chId, false);
+          ['low','mid','high'].forEach(band => window.Orriphael.setEQ(chId, band, 0));
+          ['A','B','C','D'].forEach(bus => window.Orriphael.setSend(chId, bus, 0));
+        } catch(e){}
+      });
+    }
+    if (typeof toast === 'function') toast('🧹 Channels reset');
+    if (typeof buildStrips === 'function') buildStrips();
+  };
+
   $('mxResetMeters').onclick = () => {
     mixer.resetMasterMeters();
   };
@@ -474,6 +495,26 @@ function wireKeyboard(){
   });
 }
 
+// Show which page's instrument is routed to each channel
+function updateRoutedInstruments(){
+  if (!window.OrriphaelChannelState || !window.Orriphael || !window.Orriphael._instrumentRoutes) return;
+  const cs = window.OrriphaelChannelState;
+  const routed = {};
+  // Read routing state from channel state
+  ['lab','midi','pianoroll'].forEach(mod => {
+    const r = cs.getRoute(mod);
+    if (r && r !== 'master'){
+      if (!routed[r]) routed[r] = [];
+      routed[r].push(mod);
+    }
+  });
+  document.querySelectorAll('[data-routed]').forEach(el => {
+    const chId = el.dataset.routed;
+    const list = routed[chId] || [];
+    el.textContent = list.length ? '🎹 ' + list.join(', ') : '';
+  });
+}
+
 function startPolling(){
   // Fast poll — meters + position
   positionInterval = setInterval(() => {
@@ -489,6 +530,7 @@ function startPolling(){
 
   // Slower poll — channel meters + master meter + LUFS/TP/Corr
   meterInterval = setInterval(() => {
+    updateRoutedInstruments();
     // Channel meters
     mixer.channels.forEach((ch, chId) => {
       const lvl = mixer.getTrackLevel(chId);

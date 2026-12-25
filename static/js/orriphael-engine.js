@@ -284,6 +284,34 @@ if(!window.rackEngine){
     }
   }
 }
+// ============================================================
+// Instrument → Mixer routing (v5.2)
+// ============================================================
+E._instrumentRoutes = new WeakMap();
+
+E.routeInstrument = function(instrument, targetId){
+  if (!instrument || !instrument.output) return false;
+  targetId = targetId || 'master';
+  let target = null;
+  if (targetId === 'master'){
+    target = this.master;
+  } else {
+    const track = this.tracks.get(targetId);
+    if (track && track.nodes && track.nodes.input){
+      target = track.nodes.input;
+    }
+  }
+  if (!target) return false;
+  try { instrument.output.disconnect(); } catch(e){}
+  try { instrument.output.connect(target); } catch(e){ return false; }
+  this._instrumentRoutes.set(instrument, targetId);
+  return true;
+};
+
+E.getInstrumentRoute = function(instrument){
+  return this._instrumentRoutes.get(instrument) || 'master';
+};
+
 window.Orriphael=E;
-console.log('[Orriphael] Engine module loaded · no-hang variant');
+console.log('[Orriphael] Engine module loaded · no-hang variant · routing API');
 })();

@@ -95,7 +95,7 @@ function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
 function initScenes(){
   state.tracks = TRACK_PRESETS.map(t => ({
     id:t.id, label:t.label, instSpec:t.inst, freq:t.freq,
-    volume:0.8, pan:0, muted:false, solo:false
+    volume:0.8, pan:0, muted:false, solo:false, outputRoute:'master'
   }));
   ['A','B','C','D'].forEach(sc => {
     state.scenes[sc] = {};
@@ -118,7 +118,7 @@ function snapshot(){
     scenes: state.scenes,
     tracks: state.tracks.map(t => ({
       id:t.id, volume:t.volume, pan:t.pan, muted:t.muted, solo:t.solo,
-      label:t.label, instSpec:t.instSpec
+      label:t.label, instSpec:t.instSpec, outputRoute:t.outputRoute || 'master'
     })),
     currentScene: state.currentScene,
     bpm: state.bpm, swing: state.swing, patternLength: state.patternLength,
@@ -158,11 +158,14 @@ function restoreSnapshot(s){
       try { state.instruments[t.id] = OrriphaelInstruments.create(t.instSpec.cat, t.instSpec.name); }
       catch(e){ console.warn('[SP] inst reload:', e); }
     }
+    if (ts.outputRoute) t.outputRoute = ts.outputRoute;
   });
   state.currentScene = s.currentScene;
   state.bpm = s.bpm; state.swing = s.swing; state.patternLength = s.patternLength;
   state.songChain = s.songChain;
   syncControls(); buildSequencer(); rebuildChainSlots();
+  clearRouteCache();
+  applyAllRoutes(true);
 }
 function syncControls(){
   if ($id('spBpm')) $id('spBpm').value = state.bpm;
@@ -214,6 +217,7 @@ async function boot(){
     wireFreezeButton();
     rebuildChainSlots();
     syncControls();
+    applyAllRoutes();
 
     showMain();
     $id('spSeqStatus').textContent =
@@ -277,6 +281,7 @@ function buildSequencer(){
         track.instSpec.name = instSel.value;
         try { state.instruments[track.id] = OrriphaelInstruments.create(cat, instSel.value); }
         catch(e){ toast('Load failed: ' + e.message); }
+        applyTrackRoute(track, true);
         toast('→ ' + instSel.value);
       };
       header.appendChild(instSel);
@@ -318,6 +323,24 @@ function buildSequencer(){
     panIn.setAttribute('aria-label', 'Pan');
     panIn.oninput = () => track.pan = parseFloat(panIn.value);
     header.appendChild(panIn);
+
+    // v3.1 — output route select
+    const outLabel = document.createElement('span');
+    outLabel.style.cssText = 'color:#8a8478;font-size:.65rem;';
+    outLabel.textContent = 'Out';
+    header.appendChild(outLabel);
+    const outSel = document.createElement('select');
+    outSel.style.cssText = 'background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;border-radius:4px;padding:2px 4px;font-size:.65rem;max-width:66px;';
+    outSel.innerHTML = '<option value="master">Master</option>' +
+      Array.from({length:16}, (_,i) => '<option value="ch' + (i+1) + '">ch' + (i+1) + '</option>').join('');
+    outSel.value = track.outputRoute || 'master';
+    outSel.setAttribute('aria-label', 'Output route');
+    outSel.onchange = () => {
+      pushUndo();
+      track.outputRoute = outSel.value;
+      applyTrackRoute(track, true);
+    };
+    header.appendChild(outSel);
 
     row.appendChild(header);
 
@@ -630,7 +653,8 @@ function attachEvents(){
       songMode: state.songMode, songChain: state.songChain,
       tracks: state.tracks.map(t => ({
         id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
-        volume:t.volume, pan:t.pan, muted:t.muted
+        volume:t.volume, pan:t.pan, muted:t.muted,
+        outputRoute:t.outputRoute || 'master'
       })),
       scenes: state.scenes,
       created: Date.now(),
@@ -849,7 +873,8 @@ function autoSave(){
       songMode: state.songMode, songChain: state.songChain,
       tracks: state.tracks.map(t => ({
         id:t.id, label:t.label, instSpec:t.instSpec, freq:t.freq,
-        volume:t.volume, pan:t.pan, muted:t.muted
+        volume:t.volume, pan:t.pan, muted:t.muted,
+        outputRoute:t.outputRoute || 'master'
       })),
       scenes: state.scenes,
       savedAt: Date.now()
@@ -885,6 +910,7 @@ function loadProjectData(data, silent){
       t.volume = saved.volume ?? t.volume;
       t.pan = saved.pan ?? t.pan;
       t.muted = !!saved.muted;
+      if (saved.outputRoute) t.outputRoute = saved.outputRoute;
       if (saved.instSpec && saved.instSpec.name !== (t.instSpec?.name)){
         t.instSpec = saved.instSpec;
         try { state.instruments[t.id] = OrriphaelInstruments.create(saved.instSpec.cat, saved.instSpec.name); }
@@ -905,6 +931,8 @@ function loadProjectData(data, silent){
     });
   }
   syncControls(); buildSequencer(); rebuildChainSlots();
+  clearRouteCache();
+  applyAllRoutes(true);
   if (data.name){ const inp = $id('spProjectName'); if (inp) inp.value = data.name; }
   if (!silent) toast('Project loaded');
 }

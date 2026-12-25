@@ -151,6 +151,40 @@
         </select>
       </label>
       <button class="mi-btn" id="miTestNote" title="Plays middle C through current instrument">🔔 Test Note</button>
+      <label class="mi-label">🎵 Scale
+        <select class="mi-select" id="miScaleRoot" style="min-width:60px;padding:4px 6px;font-size:.72rem;">
+          <option value="">—</option>
+          <option value="C">C</option><option value="C#">C#</option><option value="D">D</option>
+          <option value="D#">D#</option><option value="E">E</option><option value="F">F</option>
+          <option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option>
+          <option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
+        </select>
+        <select class="mi-select" id="miScaleType" style="min-width:100px;padding:4px 6px;font-size:.72rem;">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+          <option value="dorian">Dorian</option>
+          <option value="phrygian">Phrygian</option>
+          <option value="lydian">Lydian</option>
+          <option value="mixolydian">Mixolydian</option>
+          <option value="locrian">Locrian</option>
+          <option value="harmonicMinor">Harm. Minor</option>
+          <option value="melodicMinor">Mel. Minor</option>
+          <option value="pentatonicMajor">Pent. Major</option>
+          <option value="pentatonicMinor">Pent. Minor</option>
+          <option value="blues">Blues</option>
+        </select>
+      </label>
+      <label class="mi-label">🎛 Out
+        <select class="mi-select" id="miOutput" style="min-width:110px;padding:4px 6px;font-size:.72rem;">
+          <option value="master">Master</option>
+          <option value="ch1">ch1 · Drums</option>
+          <option value="ch2">ch2 · Bass</option>
+          <option value="ch3">ch3 · Lead</option>
+          <option value="ch4">ch4 · Chords</option>
+          <option value="ch5">ch5 · Pad</option>
+          <option value="ch6">ch6 · Arp</option>
+        </select>
+      </label>
       <label class="mi-label">Velocity
         <select class="mi-select" id="miVelocity" style="min-width:110px;">
           <option value="linear">Linear</option>
@@ -371,6 +405,56 @@ function wireUI(){
   };
   $('miVelocity').onchange = (e) => OrriphaelMIDI.setVelocityCurve(e.target.value);
   $('miTranspose').oninput = (e) => OrriphaelMIDI.setTranspose(parseInt(e.target.value) || 0);
+
+  // A: Scale picker
+  const applyScale = () => {
+    const root = $('miScaleRoot').value;
+    const type = $('miScaleType').value;
+    if (!root) window.OrriphaelScaleHarmony.clearScale();
+    else window.OrriphaelScaleHarmony.setScale(root, type);
+  };
+  $('miScaleRoot').onchange = applyScale;
+  $('miScaleType').onchange = applyScale;
+
+  // C: Route dropdown
+  $('miOutput').onchange = () => {
+    const target = $('miOutput').value;
+    if (!window.OrriphaelChannelState) return;
+    const cs = window.OrriphaelChannelState;
+    if (currentInstrument){
+      if (target === 'master'){
+        window.Orriphael.routeInstrument(currentInstrument, 'master');
+      } else {
+        cs.ensureTracks(6);
+        window.Orriphael.routeInstrument(currentInstrument, target);
+      }
+    }
+    cs.setRoute('midi', target);
+    $('miStatus').textContent = '🎛 Out → ' + target;
+  };
+
+  // Re-apply routing when instrument changes
+  const _origUpdate = updateInstrument;
+  updateInstrument = function(){
+    _origUpdate();
+    if (window.OrriphaelChannelState && currentInstrument){
+      const route = window.OrriphaelChannelState.getRoute('midi');
+      if (route && route !== 'master'){
+        window.OrriphaelChannelState.ensureTracks(6);
+        window.Orriphael.routeInstrument(currentInstrument, route);
+      }
+    }
+  };
+
+  // Restore saved scale
+  if (window.OrriphaelScaleHarmony && window.OrriphaelScaleHarmony.scale){
+    const sc = window.OrriphaelScaleHarmony.scale;
+    $('miScaleRoot').value = window.OrriphaelNoteNames[sc.root];
+    $('miScaleType').value = sc.type;
+  }
+  if (window.OrriphaelChannelState && window.OrriphaelChannelState.installAutoSave){
+    window.OrriphaelChannelState.installAutoSave();
+  }
   $('miOctave').oninput = (e) => OrriphaelMIDI.setOctave(parseInt(e.target.value) || 0);
 
   $('miAllOff').onclick = () => {
@@ -424,6 +508,18 @@ function updateDeviceUI(devices){
 }
 
 function setupMidiCallbacks(){
+  // Scale quantize hook — re-map incoming MIDI notes if a scale is active
+  if (window.OrriphaelScaleHarmony && !window.OrriphaelMIDI._scaleHooked){
+    window.OrriphaelMIDI._scaleHooked = true;
+    const origHandle = window.OrriphaelMIDI._noteOn.bind(window.OrriphaelMIDI);
+    window.OrriphaelMIDI._noteOn = function(midiNote, vel){
+      if (window.OrriphaelScaleHarmony.scale){
+        midiNote = window.OrriphaelScaleHarmony.snapToScale(midiNote);
+      }
+      return origHandle(midiNote, vel);
+    };
+  }
+
   OrriphaelMIDI.onNote = (midiNote, freq, vel, type) => {
     msgCount++;
     $('miMsgCount').textContent = msgCount;

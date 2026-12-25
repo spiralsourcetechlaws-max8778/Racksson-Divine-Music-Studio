@@ -109,6 +109,40 @@
       <label class="lab-ctrl-label">Oct
         <input type="number" id="labOct" min="1" max="7" value="4" style="width:52px;background:#0a0a12;border:1px solid #2a2a3a;color:#e6e1d5;border-radius:6px;padding:3px 6px;">
       </label>
+      <label class="lab-ctrl-label">🎵 Scale
+        <select id="labScaleRoot" class="rc-select" style="min-width:60px;padding:4px 6px;font-size:.72rem;">
+          <option value="">—</option>
+          <option value="C">C</option><option value="C#">C#</option><option value="D">D</option>
+          <option value="D#">D#</option><option value="E">E</option><option value="F">F</option>
+          <option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option>
+          <option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
+        </select>
+        <select id="labScaleType" class="rc-select" style="min-width:100px;padding:4px 6px;font-size:.72rem;">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+          <option value="dorian">Dorian</option>
+          <option value="phrygian">Phrygian</option>
+          <option value="lydian">Lydian</option>
+          <option value="mixolydian">Mixolydian</option>
+          <option value="locrian">Locrian</option>
+          <option value="harmonicMinor">Harm. Minor</option>
+          <option value="melodicMinor">Mel. Minor</option>
+          <option value="pentatonicMajor">Pent. Major</option>
+          <option value="pentatonicMinor">Pent. Minor</option>
+          <option value="blues">Blues</option>
+        </select>
+      </label>
+      <label class="lab-ctrl-label">🎛 Out
+        <select id="labOutput" class="rc-select" style="min-width:120px;padding:4px 6px;font-size:.72rem;">
+          <option value="master">Master</option>
+          <option value="ch1">ch1 · Drums</option>
+          <option value="ch2">ch2 · Bass</option>
+          <option value="ch3">ch3 · Lead</option>
+          <option value="ch4">ch4 · Chords</option>
+          <option value="ch5">ch5 · Pad</option>
+          <option value="ch6">ch6 · Arp</option>
+        </select>
+      </label>
       <span class="lab-status" id="labStatus">Ready</span>
     </div>
 
@@ -491,6 +525,60 @@ function startLab(){
     const o = parseInt(e.target.value);
     if (!isNaN(o)) state.kb.setOctave(o);
   };
+
+  // A: Scale picker
+  const applyScale = () => {
+    const root = $('labScaleRoot').value;
+    const type = $('labScaleType').value;
+    if (!root) window.OrriphaelScaleHarmony.clearScale();
+    else window.OrriphaelScaleHarmony.setScale(root, type);
+  };
+  $('labScaleRoot').onchange = applyScale;
+  $('labScaleType').onchange = applyScale;
+
+  // C: Route dropdown
+  $('labOutput').onchange = () => {
+    const target = $('labOutput').value;
+    if (!window.OrriphaelChannelState || !state.instrument) return;
+    const cs = window.OrriphaelChannelState;
+    if (target === 'master'){
+      window.Orriphael.routeInstrument(state.instrument, 'master');
+    } else {
+      cs.ensureTracks(6);
+      window.Orriphael.routeInstrument(state.instrument, target);
+    }
+    cs.setRoute('lab', target);
+    $('labStatus').textContent = '🎛 Out → ' + target;
+  };
+
+  // Re-apply routing when instrument changes
+  const _origBuildInstrument = buildInstrument;
+  buildInstrument = function(){
+    _origBuildInstrument();
+    if (window.OrriphaelChannelState && state.instrument){
+      const route = window.OrriphaelChannelState.getRoute('lab');
+      if (route && route !== 'master'){
+        window.OrriphaelChannelState.ensureTracks(6);
+        window.Orriphael.routeInstrument(state.instrument, route);
+      }
+    }
+  };
+
+  // Restore saved scale + route on boot
+  if (window.OrriphaelScaleHarmony && window.OrriphaelScaleHarmony.scale){
+    const sc = window.OrriphaelScaleHarmony.scale;
+    $('labScaleRoot').value = window.OrriphaelNoteNames[sc.root];
+    $('labScaleType').value = sc.type;
+  }
+  if (window.OrriphaelChannelState){
+    const route = window.OrriphaelChannelState.getRoute('lab');
+    if (route && $('labOutput').querySelector('option[value="' + route + '"]')){
+      $('labOutput').value = route;
+    }
+  }
+  if (window.OrriphaelChannelState && window.OrriphaelChannelState.installAutoSave){
+    window.OrriphaelChannelState.installAutoSave();
+  }
 
   // ============================================================
   // MIDI (LAB-H3)
