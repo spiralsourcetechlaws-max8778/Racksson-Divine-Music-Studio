@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block head %}
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-<title>Orriphael · Collaboration</title>
+<title>Orriphael · Collaboration V2</title>
 <style>
 .cl-wrap{max-width:1200px;margin:0 auto;padding:16px}
-.cl-hero{text-align:center;padding:16px 0}
-.cl-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 6px}
-.cl-hero p{color:#a09a8c;margin:0;font-size:.9rem}
+.cl-hero{text-align:center;padding:14px 0}
+.cl-hero h1{color:var(--gold);font-family:'Cinzel Decorative',serif;margin:0 0 4px;font-size:1.5rem}
+.cl-hero p{color:#a09a8c;margin:0;font-size:.88rem}
 .cl-error{background:#2a1010;border:1px solid #ff5a5a;color:#ffaaaa;
   padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem}
+.cl-success{background:rgba(61,220,132,0.12);border:1px solid #3ddc84;color:#3ddc84;
+  padding:12px 16px;border-radius:12px;margin:12px 0;font-family:monospace;font-size:.8rem;
+  transition:opacity .3s}
 .cl-panel{background:#14141e;border:1px solid #2a2a3a;border-radius:16px;padding:16px;margin:12px 0}
 .cl-panel h3{color:var(--gold);margin:0 0 12px;font-family:'Cinzel Decorative',serif;font-size:.95rem}
 .cl-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}
@@ -21,9 +24,11 @@
 .cl-btn.gold{background:linear-gradient(135deg,var(--gold),#b8860b);
   color:#0a0a0a;border:none;font-weight:700}
 .cl-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.cl-btn.sm{padding:5px 12px;min-height:30px;font-size:.72rem}
 .cl-btn:disabled{opacity:.4;cursor:not-allowed}
 .cl-input{width:100%;background:#0a0a12;border:1px solid #2a2a3a;
-  color:#e6e1d5;border-radius:8px;padding:10px 12px;font-size:.85rem}
+  color:#e6e1d5;border-radius:8px;padding:10px 12px;font-size:.85rem;outline:none}
+.cl-input:focus{border-color:var(--gold)}
 .cl-status{padding:10px 14px;border-radius:10px;margin:8px 0;
   font-family:monospace;font-size:.8rem;text-align:center}
 .cl-status.connected{background:rgba(61,220,132,0.15);border:1px solid #3ddc84;color:#3ddc84}
@@ -31,8 +36,11 @@
 .cl-user{display:flex;align-items:center;gap:8px;padding:8px 12px;
   background:#0f0f1a;border-radius:10px;margin:4px 0;
   border:1px solid #2a2a3a;font-size:.82rem}
-.cl-user .dot{width:8px;height:8px;background:#3ddc84;border-radius:50%}
+.cl-user.self{border-color:var(--gold);background:rgba(212,175,55,0.08)}
+.cl-user .dot{width:8px;height:8px;border-radius:50%}
 .cl-user .name{color:var(--gold);font-weight:600;flex:1}
+.cl-user .self-tag{background:var(--gold);color:#000;font-size:.58rem;
+  padding:1px 6px;border-radius:8px;font-weight:700}
 .cl-chat-log{background:#0a0a12;border-radius:10px;padding:10px;
   height:240px;overflow-y:auto;font-size:.8rem;
   border:1px solid #2a2a3a;margin-bottom:8px}
@@ -54,17 +62,26 @@
 .cl-version:hover{border-color:var(--gold)}
 .cl-version .vnum{color:var(--gold);font-weight:700;font-family:monospace}
 .cl-version .time{color:#8a8478;font-size:.7rem;flex:1;margin-left:8px}
+.cl-events{background:#0a0a12;border-radius:10px;padding:8px;
+  max-height:140px;overflow-y:auto;font-size:.72rem;
+  border:1px solid #2a2a3a;font-family:monospace}
+.cl-event{padding:2px 0;color:#8a8478;line-height:1.4}
+.cl-event .ts{color:#666;margin-right:6px}
+.cl-event.join{color:#3ddc84}
+.cl-event.leave{color:#ff5a5a}
+.cl-event.note{color:#7b8fff}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="cl-wrap">
   <div class="cl-hero">
-    <h1>🤝 Collaboration</h1>
-    <p>Edit projects together in real-time · version history · shared cursors</p>
+    <h1>🤝 Collaboration V2</h1>
+    <p>Real-time project editing · version history · shared cursors · activity log</p>
   </div>
 
   <div id="clError" class="cl-error" style="display:none;"></div>
+  <div id="clSuccess" class="cl-success" style="display:none;"></div>
 
   <div class="cl-panel">
     <h3>🔌 Connection</h3>
@@ -116,9 +133,16 @@
 
     <div>
       <div class="cl-panel">
-        <h3>👥 Online Users</h3>
+        <h3>👥 Online Users <span id="clUserCount" style="color:#8a8478;font-size:.72rem;font-family:monospace;font-weight:400;"></span></h3>
         <div id="clUserList">
           <div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>
+        </div>
+      </div>
+
+      <div class="cl-panel">
+        <h3>📡 Recent Activity</h3>
+        <div class="cl-events" id="clEvents">
+          <div class="cl-event">No events yet</div>
         </div>
       </div>
 
@@ -126,7 +150,7 @@
         <h3>🛠 Quick Actions</h3>
         <button class="cl-btn" id="clSaveVersion" style="width:100%;margin-bottom:6px;">💾 Save Snapshot</button>
         <button class="cl-btn" id="clTestPing" style="width:100%;margin-bottom:6px;">📡 Test Connection</button>
-        <button class="cl-btn" id="clSyncNotes" style="width:100%;">🔄 Sync Notes</button>
+        <button class="cl-btn" id="clSyncNotes" style="width:100%;">📤 Broadcast Test Note</button>
       </div>
     </div>
   </div>
@@ -142,14 +166,43 @@ const $ = id => document.getElementById(id);
 
 let currentProject = null;
 let currentUser = null;
+let successTimer = null;
+let lastCursorSend = 0;
 
 function showError(msg){
   $('clError').style.display = 'block';
   $('clError').textContent = '⚠ ' + msg;
 }
+function showSuccess(msg){
+  const el = $('clSuccess');
+  el.style.display = 'block';
+  el.style.opacity = '1';
+  el.textContent = '✅ ' + msg;
+  clearTimeout(successTimer);
+  successTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+function logEvent(msg, type){
+  const box = $('clEvents');
+  // Remove "no events" placeholder
+  if (box.firstChild && box.firstChild.textContent && box.firstChild.textContent.startsWith('No events')){
+    box.innerHTML = '';
+  }
+  const el = document.createElement('div');
+  el.className = 'cl-event' + (type ? ' ' + type : '');
+  const ts = new Date().toLocaleTimeString();
+  el.innerHTML = '<span class="ts">' + ts + '</span>' + msg;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+  while (box.children.length > 50) box.removeChild(box.firstChild);
+}
 
+// ============================================================
+// Boot
+// ============================================================
 async function boot(){
-  // Load projects
   try {
     const r = await fetch('/api/projects');
     const data = await r.json();
@@ -163,37 +216,46 @@ async function boot(){
     });
   } catch(e){ showError('Failed to load projects: ' + e.message); }
 
-  // Get current user
   try {
     const r = await fetch('/api/me');
     if (r.ok){
       currentUser = await r.json();
     } else {
-      showError('You must be logged in to collaborate. <a href="/login">Login →</a>');
+      showError('You must be logged in to collaborate. <a href="/login" style="color:var(--gold);">Login →</a>');
     }
   } catch(e){}
 
   wireUI();
 }
 
+// ============================================================
+// Wire UI
+// ============================================================
 function wireUI(){
   $('clConnect').onclick = async () => {
+    // CLT-M4: guard against double connect
+    if (OrriphaelCollab.connected){
+      showError('Already connected — disconnect first');
+      return;
+    }
     const pid = parseInt($('clProjectSelect').value);
     if (!pid){ showError('Choose a project'); return; }
     if (!currentUser){ showError('Login required'); return; }
 
+    $('clConnect').disabled = true;
     try {
       await OrriphaelCollab.connect(pid, currentUser.username, currentUser.user_id);
       currentProject = pid;
-      $('clConnect').disabled = true;
       $('clDisconnect').disabled = false;
       $('clStatus').className = 'cl-status connected';
-      $('clStatus').textContent = '✅ Connected — collaborating on project ' + pid;
+      $('clStatus').textContent = '✅ Connected — project ' + pid;
       $('clMeta').textContent = 'Active project: ' + pid;
       loadVersions(pid);
       setupCollabHooks();
+      logEvent('Connected to project ' + pid, 'join');
     } catch(e){
       showError(e.message);
+      $('clConnect').disabled = false;
     }
   };
 
@@ -204,7 +266,9 @@ function wireUI(){
     $('clStatus').className = 'cl-status disconnected';
     $('clStatus').textContent = 'Disconnected';
     $('clUserList').innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>';
+    $('clUserCount').textContent = '';
     $('clCursorLayer').innerHTML = '';
+    logEvent('Disconnected', 'leave');
   };
 
   $('clChatSend').onclick = sendChat;
@@ -212,10 +276,13 @@ function wireUI(){
     if (e.key === 'Enter') sendChat();
   });
 
-  // Cursor tracking
+  // CLT-M2: throttle cursor sends to 30 Hz
   const canvas = $('clCanvas');
   canvas.addEventListener('mousemove', (e) => {
     if (!OrriphaelCollab.connected) return;
+    const now = Date.now();
+    if (now - lastCursorSend < 33) return;
+    lastCursorSend = now;
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
@@ -227,27 +294,43 @@ function wireUI(){
     OrriphaelCollab.sendChat('👋 Ping from ' + (currentUser?.username || 'Anonymous'));
   };
 
+  // CLT-C1 / CLT-C2: fix version save double-encoding + use success box
   $('clSaveVersion').onclick = async () => {
     if (!currentProject){ showError('Load a project first'); return; }
     try {
       const r = await fetch('/api/projects/' + currentProject);
+      if (!r.ok){ showError('Could not fetch project (HTTP ' + r.status + ')'); return; }
       const data = await r.json();
+      if (data.data == null){ showError('Project has no data to snapshot'); return; }
+
+      // CLT-C1 fix: parse string → object before PUT so server doesn't double-encode
+      let payload = data.data;
+      if (typeof payload === 'string'){
+        try { payload = JSON.parse(payload); }
+        catch(e){ showError('Project data is not valid JSON'); return; }
+      }
+
       const r2 = await fetch('/api/projects/' + currentProject + '/versions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: data.data })
+        body: JSON.stringify({ data: payload })
       });
       if (r2.ok){
-        showError('✅ Snapshot saved');
+        showSuccess('Snapshot saved');
+        logEvent('Snapshot saved', 'note');
         loadVersions(currentProject);
+      } else {
+        showError('Snapshot failed (HTTP ' + r2.status + ')');
       }
     } catch(e){ showError(e.message); }
   };
 
+  // Renamed from "Sync Notes" — sends one test note so receivers see it in activity log
   $('clSyncNotes').onclick = () => {
     if (!OrriphaelCollab.connected){ showError('Not connected'); return; }
     OrriphaelCollab.sendNoteEdit('lead', 0, { on: true, vel: 1, pitch: 0 });
-    showError('📤 Note sync sent');
+    showSuccess('Test note broadcast to room');
+    logEvent('Sent test note broadcast', 'note');
   };
 }
 
@@ -255,26 +338,40 @@ function sendChat(){
   const input = $('clChatInput');
   const msg = input.value.trim();
   if (!msg) return;
+  if (!OrriphaelCollab.connected){
+    showError('Not connected — connect first');
+    return;
+  }
   OrriphaelCollab.sendChat(msg);
   input.value = '';
 }
 
+// ============================================================
+// Collab event hooks
+// ============================================================
 function setupCollabHooks(){
   const palette = ['#ff66cc', '#7b8fff', '#3ddc84', '#ffd966', '#c084fc'];
   const cursorMap = {};
 
+  // CLT-M1: distinguish self with isMe helper + (you) tag
   OrriphaelCollab.onUsersUpdate = (users) => {
     const list = $('clUserList');
+    const count = $('clUserCount');
     list.innerHTML = '';
+    count.textContent = users.length ? '· ' + users.length + ' online' : '';
     if (!users.length){
       list.innerHTML = '<div style="color:#666;font-size:.8rem;padding:8px;">No one connected yet</div>';
       return;
     }
     users.forEach((u, i) => {
+      const isSelf = OrriphaelCollab.isMe(u);
       const el = document.createElement('div');
-      el.className = 'cl-user';
-      el.innerHTML = `<div class="dot" style="background:${palette[i % palette.length]};"></div>
-                      <div class="name">${u.username || 'Anonymous'}</div>`;
+      el.className = 'cl-user' + (isSelf ? ' self' : '');
+      const color = isSelf ? '#d4af37' : palette[i % palette.length];
+      el.innerHTML =
+        '<div class="dot" style="background:' + color + ';"></div>' +
+        '<div class="name">' + escapeHtml(u.username || 'Anonymous') + '</div>' +
+        (isSelf ? '<span class="self-tag">YOU</span>' : '');
       list.appendChild(el);
     });
   };
@@ -288,12 +385,12 @@ function setupCollabHooks(){
       const color = palette[Object.keys(cursorMap).length % palette.length];
       cursor.style.color = color;
       cursor.style.background = color;
+      cursor.dataset.user = data.username || data.sid || '?';
       cursorMap[data.sid] = cursor;
       layer.appendChild(cursor);
     }
     cursor.style.left = (data.x * 100) + '%';
     cursor.style.top = (data.y * 100) + '%';
-    // Fade out after 3s
     clearTimeout(cursor._fadeTimer);
     cursor.style.opacity = '1';
     cursor._fadeTimer = setTimeout(() => { cursor.style.opacity = '0.3'; }, 3000);
@@ -304,23 +401,56 @@ function setupCollabHooks(){
     const msg = document.createElement('div');
     msg.className = 'cl-chat-msg';
     const time = new Date(data.timestamp).toLocaleTimeString();
-    msg.innerHTML = `<span class="author">${data.username}</span><span class="time">${time}</span><br>${escapeHtml(data.message)}`;
+    msg.innerHTML =
+      '<span class="author">' + escapeHtml(data.username) + '</span>' +
+      '<span class="time">' + time + '</span><br>' +
+      escapeHtml(data.message);
     log.appendChild(msg);
     log.scrollTop = log.scrollHeight;
+    while (log.children.length > 200) log.removeChild(log.firstChild);
   };
 
+  // CLT-H1: real receiver — display incoming notes in activity log
   OrriphaelCollab.onNoteEdit = (data) => {
-    console.log('[Collab] Received note edit:', data);
-    // Could apply to a live note grid
+    const note = data.note || {};
+    logEvent(
+      'Note: track=' + (data.trackId || '?') +
+      ' step=' + (data.stepIndex != null ? data.stepIndex : '?') +
+      ' ' + (note.on ? 'ON' : 'off') +
+      ' vel=' + (note.vel != null ? note.vel : '?'),
+      'note'
+    );
+  };
+
+  // Surface join/leave in activity log
+  const origUsers = OrriphaelCollab.onUsersUpdate;
+  let prevUserCount = 0;
+  OrriphaelCollab.onUsersUpdate = (users) => {
+    origUsers(users);
+    if (users.length > prevUserCount){
+      const diff = users.length - prevUserCount;
+      logEvent(diff + ' user' + (diff > 1 ? 's' : '') + ' joined', 'join');
+    } else if (users.length < prevUserCount && prevUserCount > 0){
+      logEvent('User left', 'leave');
+    }
+    prevUserCount = users.length;
+  };
+
+  // CLT-C1 also: connect error handling → show error box
+  OrriphaelCollab.onError = (err) => {
+    showError('Connection error: ' + (err && err.message ? err.message : 'unknown'));
   };
 }
 
 function escapeHtml(text){
   const div = document.createElement('div');
-  div.textContent = text;
+  div.textContent = String(text == null ? '' : text);
   return div.innerHTML;
 }
 
+// ============================================================
+// Version history + restore — CLT-C1 fix included
+// ============================================================
 async function loadVersions(pid){
   try {
     const r = await fetch('/api/projects/' + pid + '/versions');
@@ -337,24 +467,38 @@ async function loadVersions(pid){
       const el = document.createElement('div');
       el.className = 'cl-version';
       const time = new Date(v.created_at).toLocaleString();
-      el.innerHTML = `
-        <span class="vnum">v${v.version_number}</span>
-        <span class="time">${time}</span>
-        <button class="cl-btn" style="padding:4px 10px;min-height:28px;font-size:.7rem;" data-version="${v.version_number}">Restore</button>
-      `;
+      el.innerHTML =
+        '<span class="vnum">v' + v.version_number + '</span>' +
+        '<span class="time">' + time + '</span>' +
+        '<button class="cl-btn sm" data-version="' + v.version_number + '">Restore</button>';
       el.querySelector('[data-version]').onclick = async () => {
-        if (!confirm('Restore version ' + v.version_number + '?')) return;
-        const r2 = await fetch('/api/projects/' + pid + '/versions/' + v.version_number);
-        const data2 = await r2.json();
-        if (data2.data){
-          await fetch('/api/projects/' + pid, {
+        if (!confirm('Restore version ' + v.version_number + '? This creates a new version with this content.')) return;
+        try {
+          const r2 = await fetch('/api/projects/' + pid + '/versions/' + v.version_number);
+          if (!r2.ok){ showError('Could not load version'); return; }
+          const data2 = await r2.json();
+          if (data2.data == null){ showError('Version has no data'); return; }
+
+          // CLT-C1 fix: parse string → object before PUT
+          let payload = data2.data;
+          if (typeof payload === 'string'){
+            try { payload = JSON.parse(payload); }
+            catch(e){ showError('Version data is not valid JSON'); return; }
+          }
+
+          const r3 = await fetch('/api/projects/' + pid, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ data: data2.data })
+            body: JSON.stringify({ data: payload })
           });
-          showError('✅ Version ' + v.version_number + ' restored');
-          loadVersions(pid);
-        }
+          if (r3.ok){
+            showSuccess('Version ' + v.version_number + ' restored');
+            logEvent('Restored v' + v.version_number, 'note');
+            loadVersions(pid);
+          } else {
+            showError('Restore failed (HTTP ' + r3.status + ')');
+          }
+        } catch(e){ showError(e.message); }
       };
       list.appendChild(el);
     });
